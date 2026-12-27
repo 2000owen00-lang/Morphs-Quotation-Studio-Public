@@ -1,0 +1,274 @@
+/* Nature UI: Print Upon Demand stays Morphs blue and reads more clearly.
+   Consultancy Services switches to the Morphs black PDF palette. */
+
+html[data-project-nature="print"] {
+  --blue: #303d83;
+  --ink: #2c3348;
+  --muted: #4d5874;
+  --line: #b7c2e0;
+  --paper: #ffffff;
+  --bg: #dce3f5;
+  --raise: #eef2fb;
+}
+
+html[data-project-nature="print"],
+html[data-project-nature="print"] body,
+html[data-project-nature="print"] .app-shell {
+  background: #dce3f5;
+  color: var(--ink);
+}
+
+html[data-project-nature="print"] .side-nav {
+  background: #f4f7fd;
+  border-right: 3px solid #303d83;
+}
+
+html[data-project-nature="print"] .side-brand,
+html[data-project-nature="print"] .side-nav nav,
+html[data-project-nature="print"] .side-language {
+  border-color: #c5cee6;
+}
+html[data-project-nature="print"] .side-language {
+  background: #f4f7fd;
+}
+
+html[data-project-nature="print"] .header-label,
+html[data-project-nature="print"] h1,
+html[data-project-nature="print"] h2,
+html[data-project-nature="print"] legend,
+html[data-project-nature="print"] .file-name,
+html[data-project-nature="print"] .account-row strong {
+  color: #303d83;
+}
+
+html[data-project-nature="print"] .side-nav .file-status,
+html[data-project-nature="print"] .editor,
+html[data-project-nature="print"] .plate,
+html[data-project-nature="print"] .account-row {
+  border-color: #b7c2e0;
+}
+
+html[data-project-nature="print"] .editor {
+  box-shadow: 0 12px 32px #303d8326;
+}
+
+html[data-project-nature="print"] .side-nav .tab {
+  color: #303d83;
+}
+
+html[data-project-nature="print"] .side-nav .tab:hover {
+  background: #e4eaf8;
+}
+
+html[data-project-nature="print"] .side-nav .tab.active {
+  background: #303d83;
+  color: #fff;
+  border-left-color: #ec5800;
+}
+
+html[data-project-nature="print"] .estimate-pane,
+html[data-project-nature="print"] .summary {
+  background: #303d83;
+}
+
+html[data-project-nature="print"] .plate-head,
+html[data-project-nature="print"] .side-nav .file-status {
+  background: #e8eefb;
+}
+
+html[data-project-nature="print"] button:hover {
+  background: #e4eaf8;
+}
+
+html[data-project-nature="print"] .project-actions button,
+html[data-project-nature="print"] .language,
+html[data-project-nature="print"] #manage-logins,
+html[data-project-nature="print"] #studio-home {
+  border-color: #8f9dcc;
+  color: #303d83;
+}
+
+html[data-project-nature="consultancy"] {
+  --blue: #171d1a;
+  --ink: #171d1a;
+  --muted: #5c615e;
+  --line: #cfcfcf;
+  --paper: #ffffff;
+  --bg: #ececec;
+  --raise: #f4f4f4;
+  --silver: #e4e4e4;
+}
+
+html[data-project-nature="consultancy"],
+html[data-project-nature="consultancy"] body,
+html[data-project-nature="consultancy"] .app-shell {
+  background: #ececec;
+  color: #171d1a;
+}
+
+html[data-project-nature="consultancy"] .side-nav {
+  background: #f7f7f7;
+  border-right: 3px solid #171d1a;
+}
+
+html[data-project-nature="consultancy"] .side-brand,
+html[data-project-nature="consultancy"] .side-nav nav,
+html[data-project-nature="consultancy"] .side-language {
+  border-color: #d4d4d4;
+}
+html[data-project-nature="consultancy"] .side-language {
+  background: #f7f7f7;
+}
+
+html[data-project-nature="consultancy"] .header-label,
+html[data-project-nature="consultancy"] h1,
+html[data-project-nature="consultancy"] h2,
+html[data-project-nature="consultancy"] legend,
+html[data-project-nature="consultancy"] .file-name,
+html[data-project-nature="consultancy"] .account-row strong,
+html[data-project-nature="consultancy"] .plate-id,
+html[data-project-nature="consultancy"] .plate-head input,
+html[data-project-nature="consultancy"] .metrics strong,
+html[data-project-nature="consultancy"] .fee-pay-result,
+html[data-project-nature="consultancy"] .cost-sum,
+html[data-project-nature="consultancy"] #status,
+html[data-project-nature="consultancy"] #equivalent-markup {
+  color: #171d1a;
+}
+
+html[data-project-nature="consultancy"] .side-nav .file-status,
+html[data-project-nature="consultancy"] .editor,
+html[data-project-nature="consultancy"] .plate,
+html[data-project-nature="consultancy"] .account-row,
+html[data-project-nature="consultancy"] input,
+html[data-project-nature="consultancy"] select,
+html[data-project-nature="consultancy"] textarea,
+html[data-project-nature="consultancy"] .input-unit {
+  border-color: #cfcfcf;
+}
+
+html[data-project-nature="consultancy"] .editor {
+  box-shadow: 0 12px 32px #171d1a1f;
+}
+
+html[data-project-nature="consultancy"] .side-nav .tab {
+  color: #171d1a;
+}
+
+html[data-project-nature="consultancy"] .side-nav .tab:hover {
+  background: #ececec;
+}
+
+html[data-project-nature="consultancy"] .side-nav .tab.active {
+  background: #171d1a;
+  color: #fff;
+  border-left-color: #ec5800;
+}
+
+html[data-project-nature="consultancy"] .estimate-pane,
+html[data-project-nature="consultancy"] .summary {
+  background: #171d1a;
+}
+
+html[data-project-nature="consultancy"] .plate-head,
+html[data-project-nature="consultancy"] .side-nav .file-status,
+html[data-project-nature="consultancy"] .filament-result,
+html[data-project-nature="consultancy"] #payment-result {
+  background: #f1f1f1;
+}
+
+html[data-project-nature="consultancy"] button:hover {
+  background: #ececec;
+}
+
+html[data-project-nature="consultancy"] .project-actions button,
+html[data-project-nature="consultancy"] .language,
+html[data-project-nature="consultancy"] #manage-logins,
+html[data-project-nature="consultancy"] #studio-home,
+html[data-project-nature="consultancy"] .add {
+  border-color: #bdbdbd;
+  color: #171d1a;
+}
+
+html[data-project-nature="consultancy"] .add {
+  background: #f7f7f7;
+}
+
+html[data-project-nature="consultancy"] .photo-upload,
+html[data-project-nature="consultancy"] .doc-plate-photo figcaption {
+  color: #171d1a;
+}
+
+html[data-project-nature="consultancy"] .primary {
+  color: #171d1a;
+}
+
+html[data-project-nature="consultancy"] .secondary:hover,
+html[data-project-nature="consultancy"] .internal-preview:hover {
+  background: #2a312e;
+}
+
+html[data-project-nature="consultancy"] .internal-button {
+  background: #f1f1f1;
+  color: #171d1a;
+  border-color: #f1f1f1;
+}
+
+html[data-project-nature="consultancy"] .nav-toggle {
+  background: #171d1a;
+  border-color: #171d1a;
+}
+
+html[data-project-nature="consultancy"] dialog::backdrop {
+  background: #171d1a99;
+}
+
+html[data-project-nature="consultancy"] .dialog-bar {
+  background: #f1f1f1;
+  color: #171d1a;
+  border-color: #cfcfcf;
+}
+
+html[data-project-nature="consultancy"] .dialog-bar button {
+  color: #171d1a;
+}
+
+/* Keep nature colours visible even if Appearance is set to Dark. */
+html[data-theme="dark"][data-project-nature="print"],
+html[data-theme="dark"][data-project-nature="consultancy"] {
+  color-scheme: light;
+}
+
+html[data-theme="dark"][data-project-nature="print"] .brand-logo,
+html[data-theme="dark"][data-project-nature="consultancy"] .brand-logo {
+  filter: none;
+}
+
+html[data-theme="dark"][data-project-nature="print"] .side-nav,
+html[data-theme="dark"][data-project-nature="consultancy"] .side-nav,
+html[data-theme="dark"][data-project-nature="print"] .editor,
+html[data-theme="dark"][data-project-nature="consultancy"] .editor,
+html[data-theme="dark"][data-project-nature="print"] button,
+html[data-theme="dark"][data-project-nature="consultancy"] button,
+html[data-theme="dark"][data-project-nature="print"] input,
+html[data-theme="dark"][data-project-nature="consultancy"] input,
+html[data-theme="dark"][data-project-nature="print"] select,
+html[data-theme="dark"][data-project-nature="consultancy"] select,
+html[data-theme="dark"][data-project-nature="print"] textarea,
+html[data-theme="dark"][data-project-nature="consultancy"] textarea {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+html[data-theme="dark"][data-project-nature="print"] .estimate-pane,
+html[data-theme="dark"][data-project-nature="print"] .summary {
+  background: #303d83;
+  color: #fff;
+}
+
+html[data-theme="dark"][data-project-nature="consultancy"] .estimate-pane,
+html[data-theme="dark"][data-project-nature="consultancy"] .summary {
+  background: #171d1a;
+  color: #fff;
+}

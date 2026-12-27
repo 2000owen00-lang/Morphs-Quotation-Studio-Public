@@ -1,0 +1,54 @@
+/* Website Design 2.0 Home opening: Cyanotype Blue preloader, then the screen slides down. */
+@font-face {
+  font-family: Switzer;
+  src: url(fonts/sw500.woff2) format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+html.js.boot,
+html.js.boot body { overflow: hidden; }
+.pre {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: #303d83;
+  color: #fff;
+  display: none;
+  place-items: center;
+  font-family: Switzer, "Helvetica Neue", Arial, sans-serif;
+  font-size: 21px;
+  line-height: 26px;
+  font-weight: 500;
+  letter-spacing: -.03em;
+  text-align: center;
+  padding: 0 20px;
+}
+.js.boot .pre { display: grid; }
+.pre p { margin: 0; white-space: nowrap; opacity: .25; }
+@media (max-width: 720px) {
+  .pre { font-size: 16px; }
+}
+@media (max-width: 420px) {
+  .pre { font-size: 13px; }
+}
+.pre-version {
+  position: absolute;
+  left: 20px;
+  bottom: 18px;
+  font-size: 13px;
+  letter-spacing: .04em;
+  opacity: .85;
+}
+.hero-logo {
+  width: min(420px, 78vw);
+  overflow: hidden;
+}
+.hero-logo svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  display: block;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pre { display: none !important; }
+}
