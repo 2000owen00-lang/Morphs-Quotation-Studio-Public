@@ -1,5 +1,5 @@
 import { applyDocumentGraphic } from "./document-graphic.js?v=payment-plan-5";
-import { richTextToHtml, richTextToLines, hasRichText } from "./rich-text.js?v=consult-rich-5";
+import { richTextToHtml, richTextToLines, hasRichText } from "./rich-text.js?v=consult-rich-6";
 
 const PAGE = [595.28, 841.89];
 const MARGIN = 46;
@@ -599,7 +599,7 @@ async function buildPdf(internal) {
     // Whole-service total bar cleanly placed below the Deliverables table.
     ensure(34);
     page.drawRectangle({ x: MARGIN, y: y - 22, width, height: 30, color: blue });
-    const totalLabel = `${t("Total consultancy fee (whole service)", "顧問費用總額（整體服務）")} · ${doc.currency}`;
+    const totalLabel = t("Total consultancy fee (whole service)", "顧問費用總額（整體服務）");
     page.drawText(totalLabel, { x: MARGIN + 10, y: y - 12, size: 10, font: fontFor(totalLabel, true), color: rgb(1, 1, 1) });
     const totalVal = `${doc.currency} ${doc.fee.toFixed(2)}`;
     const totalW = bold.widthOfTextAtSize(totalVal, 12);
@@ -611,7 +611,8 @@ async function buildPdf(internal) {
     y -= 6;
   }
 
-  // Dedicated Payment Schedule section (displays progress payment % separately from deliverables table!)
+  // Keep Payment schedule heading, subheading, table header, and first row together.
+  ensure(120);
   band(t("Payment schedule", "付款安排及進度"));
   write(doc.paymentPlan.heading, { size: 9.5, bold: true, color: blue });
   y -= 4;

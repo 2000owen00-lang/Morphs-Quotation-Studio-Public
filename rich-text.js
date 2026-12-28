@@ -104,9 +104,9 @@ export function sanitizeRichText(html) {
 export function richTextToHtml(value) {
   const safe = typeof value === "string" ? value : String(value ?? "");
   if (!safe) return "";
-  // Fast safe round-trip through sanitizer to guarantee no stray HTML survives.
-  const canonical = /<[a-z]/i.test(safe) ? sanitizeRichText(safe) : escapeHtml(safe);
-  return canonical.replace(/\n/g, "<br>");
+  // Always round-trip through template parsing + escaping so canonical entities
+  // (&amp;, &quot;) stay single-escaped whether or not inline tags are present.
+  return sanitizeRichText(safe).replace(/\n/g, "<br>");
 }
 
 /**
