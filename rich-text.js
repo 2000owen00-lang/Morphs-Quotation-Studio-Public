@@ -17,22 +17,26 @@ function escapeHtml(value) {
   })[ch]);
 }
 
-function nodeToCanonical(node, style = { bold: false, italic: false, underline: false }) {
+function nodeToCanonical(node, style = { bold: false, italic: false, underline: false }, state = { out: "" }) {
   if (node.nodeType === Node.TEXT_NODE) {
     const raw = (node.nodeValue || "").replace(/\u00a0/g, " ");
-    if (!raw) return "";
+    if (!raw) return;
     let out = escapeHtml(raw);
     if (style.underline) out = `<u>${out}</u>`;
     if (style.italic) out = `<em>${out}</em>`;
     if (style.bold) out = `<strong>${out}</strong>`;
-    return out;
+    state.out += out;
+    return;
   }
-  if (node.nodeType !== Node.ELEMENT_NODE) return "";
+  if (node.nodeType !== Node.ELEMENT_NODE) return;
   const tag = node.tagName.toUpperCase();
   if (tag === "BR") {
-    return node.hasAttribute?.("data-caret-sentinel") ? "" : "\n";
+    if (!node.hasAttribute?.("data-caret-sentinel")) {
+      state.out += "\n";
+    }
+    return;
   }
-  if (tag === "SCRIPT" || tag === "STYLE") return "";
+  if (tag === "SCRIPT" || tag === "STYLE") return;
 
   const nextStyle = { ...style };
   if (tag === "B" || tag === "STRONG") nextStyle.bold = true;
@@ -45,16 +49,17 @@ function nodeToCanonical(node, style = { bold: false, italic: false, underline: 
   if (/text-decoration[^;]*underline/i.test(inlineStyle)) nextStyle.underline = true;
 
   const isBlock = tag === "DIV" || tag === "P" || tag === "LI";
-  let inner = "";
+  if (isBlock && state.out.length > 0 && !state.out.endsWith("\n")) {
+    state.out += "\n";
+  }
+  const beforeLen = state.out.length;
   for (const child of node.childNodes) {
-    inner += nodeToCanonical(child, nextStyle);
+    nodeToCanonical(child, nextStyle, state);
   }
-  if (isBlock) {
-    // Empty browser block like <div><br></div> should contribute one newline, not two.
-    if (inner === "\n") return "\n";
-    return `\n${inner}`;
+  // If a block was strictly empty (no text and no <br>), leave it harmless.
+  if (isBlock && state.out.length === beforeLen && state.out.length > 0 && !state.out.endsWith("\n")) {
+    state.out += "\n";
   }
-  return inner;
 }
 
 /**
@@ -65,14 +70,11 @@ export function sanitizeRichText(html) {
   if (typeof html !== "string" || !html) return "";
   const template = document.createElement("template");
   template.innerHTML = html.replace(/\r\n?/g, "\n");
-  let out = "";
+  const state = { out: "" };
   for (const child of template.content.childNodes) {
-    out += nodeToCanonical(child);
+    nodeToCanonical(child, undefined, state);
   }
-  // Remove a single spurious leading newline emitted by a leading <div>/<p>.
-  if (out.startsWith("\n") && /^<(?:div|p)\b/i.test(html.trimStart())) {
-    out = out.slice(1);
-  }
+  let out = state.out;
   // Strip tags that contain nothing but empty whitespace when adjacent to same tag.
   out = out
     .replace(/<\/strong><strong>/g, "")

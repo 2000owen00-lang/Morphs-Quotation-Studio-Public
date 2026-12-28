@@ -1,8 +1,8 @@
 import { startWebsiteOpening, WORDMARK_SVG } from "./website-opening.js";
 import { mountNatureHeroGlow } from "./nature-choice-glow.js?v=preview-1";
 import { installDocumentGraphic } from "./document-graphic.js?v=consult-pdf-2";
-import { installConsultancyPdf } from "./consultancy-pdf.js?v=consult-rich-2";
-import { installStudioPreview, renderPreviewPage, placeApproval, keepLanguage } from "./studio-preview.js?v=consult-rich-2";
+import { installConsultancyPdf } from "./consultancy-pdf.js?v=consult-rich-3";
+import { installStudioPreview, renderPreviewPage, placeApproval, keepLanguage } from "./studio-preview.js?v=consult-rich-3";
 import {
   richTextToHtml,
   richTextToPlain,
@@ -14,7 +14,7 @@ import {
   handleRichEditorPaste,
   syncRichToolbarStates,
   wireRichToolbarFallback,
-} from "./rich-text.js?v=consult-rich-2";
+} from "./rich-text.js?v=consult-rich-3";
 
 const PRINT_TABS = [
   ["database", "00", "nature"],
