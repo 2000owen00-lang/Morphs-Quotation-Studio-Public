@@ -660,11 +660,13 @@ function mountProgress() {
   paintProgress();
 }
 
-function syncStudioProgress() {
+function syncStudioProgress(apply = true) {
   window.MorphsPaymentProgress = () => state.progress.map((item) => num(item.percent));
   window.MorphsPaymentItems = () => state.progress.map((item) => ({ percent: num(item.percent), description: item.description || "" }));
   window.MorphsConsultState = () => ({ ...state.consult, deliverables: [...state.consult.deliverables] });
-  window.MorphsApplyPaymentPlan?.({ percents: state.progress.map((item) => num(item.percent)) });
+  if (apply) {
+    window.MorphsApplyPaymentPlan?.({ percents: state.progress.map((item) => num(item.percent)) });
+  }
 }
 
 function paintProgress() {
@@ -762,16 +764,7 @@ function wrapLibrary() {
     if (result?.ok) state.extraDirty = false;
     return result;
   };
-  library.open = async () => {
-    const result = await open();
-    if (result?.ok && typeof result.text === "string") {
-      hydrate(result.text, false);
-      // Re-run after app.js Rn() -> at() -> Me(yn) completes so the opened project
-      // is immediately shown instead of getting reset back to 00 Project Nature.
-      setTimeout(() => hydrate(result.text, true), 0);
-    }
-    return result;
-  };
+  library.open = async () => open();
   library.__natureWrapped = true;
 }
 
@@ -817,7 +810,6 @@ function hydrate(text, navigate = false) {
     state.progress = normalizeProgressList(data.progressPayment?.items, data.progressPayment?.percents || data.progressPercents);
     if (data.progressPayment?.on === true || data.paymentMethod === "progress") {
       if (state.confirmed === "consultancy" || data.projectNature === "consultancy") state.consult.paymentMethod = "progress";
-      window.MorphsApplyPaymentPlan?.({ method: "progress", percents: state.progress.map((item) => num(item.percent)) });
     }
     state.extraDirty = false;
     renderConsult();
@@ -831,8 +823,8 @@ function hydrate(text, navigate = false) {
       go(target);
       renderPreviewPage();
     }
-  } catch {
-    /* ignore invalid files; the studio already reports them */
+  } catch (err) {
+    console.error("[Morphs Hydrate]", err);
   }
 }
 
@@ -1097,7 +1089,36 @@ function watchStudio() {
   }
 }
 
+function bindProjectDrop() {
+  const box = document.querySelector(".project-actions");
+  if (!box || box.__dropBound) return;
+  box.__dropBound = true;
+  const hasFiles = (event) => Array.from(event.dataTransfer?.types || []).includes("Files");
+  box.addEventListener("dragover", (event) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+    box.classList.add("is-drop");
+  });
+  box.addEventListener("dragleave", (event) => {
+    if (!box.contains(event.relatedTarget)) box.classList.remove("is-drop");
+  });
+  box.addEventListener("drop", async (event) => {
+    box.classList.remove("is-drop");
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    const file = Array.from(event.dataTransfer.files || []).find((f) => /\.json$/i.test(f.name) || f.type === "application/json")
+      || event.dataTransfer.files?.[0];
+    if (file) await window.MorphsOpenFile?.(file);
+  });
+}
+
 function boot() {
+  window.MorphsNatureDirty = () => state.extraDirty;
+  document.addEventListener("morphs-project-opened", (event) => {
+    const text = event.detail?.text;
+    if (typeof text === "string") hydrate(text, true);
+  });
   ensureConsultPanels();
   renderNature();
   renderConsult();
@@ -1108,12 +1129,13 @@ function boot() {
   mountProgress();
   wrapLibrary();
   bind();
+  bindProjectDrop();
   watchStudio();
   installDocumentGraphic();
   installConsultancyPdf();
   installStudioPreview();
   startWebsiteOpening();
-  setTimeout(() => syncStudioProgress(), 0);
+  syncStudioProgress(false);
 }
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
