@@ -295,9 +295,12 @@ export function consultancyDocumentHtml(internal = false) {
   <p class="doc-project">${t("Service category", "服務類別")}: ${escapeHtml(doc.category)} · ${t("Revision limit", "修改次數上限")}: ${escapeHtml(doc.revisionLimit)} · ${t("Total fee covers all items below.", "下列費用涵蓋全部服務項目。")}</p>
   ${internal ? `<div class="doc-kpis"><div><span>${t("Estimated cost", "估算成本")}</span><strong>${doc.costs.total.toFixed(2)}</strong></div><div><span>${t("Estimated profit", "估算利潤")} · ${escapeHtml(doc.currency)}</span><strong>${doc.profit.toFixed(2)}</strong></div></div>` : ""}
   <table class="doc-deliverables-table"><colgroup><col class="doc-deliv-main-col"><col class="doc-deliv-item-col"></colgroup><thead><tr><th>${t("Deliverable", "交付項目")}</th><th class="doc-item-col">${t("Item", "項次")}</th></tr></thead><tbody>${deliverableRows}</tbody></table>
-  ${internal ? `<div class="doc-internal-total"><span>${t("Consultancy fee (whole service)", "顧問費用（整體服務）")} ${escapeHtml(doc.currency)}</span><strong>${doc.fee.toFixed(2)}</strong></div><section class="doc-report"><h3 class="doc-section">${t("Internal cost estimation", "內部成本估算")}</h3><div class="internal-costs">${doc.costs.rows.map(([label, value]) => `<div><span>${escapeHtml(label)}</span><strong>${value.toFixed(2)}</strong></div>`).join("")}<div class="highlight"><span>${t("Estimated cost", "估算成本")}</span><strong>${doc.costs.total.toFixed(2)}</strong></div><div class="highlight"><span>${t("Estimated profit", "估算利潤")}</span><strong>${doc.profit.toFixed(2)}</strong></div></div></section>` : `<div class="doc-summary"><div class="doc-notes"><h3>${t("Payment terms", "付款條款")}</h3><p>${escapeHtml(doc.notes || "—")}</p></div><div class="doc-totals"><h3>${t("Total", "總額")} · ${escapeHtml(doc.currency)}</h3><div><span>${t("Consultancy fee (whole service)", "顧問費用（整體服務）")}</span><strong>${doc.fee.toFixed(2)}</strong></div><div class="doc-grand">${doc.currency} ${doc.fee.toFixed(2)}</div></div></div>`}
-  <h3 class="doc-section">${t("Payment schedule", "付款安排及進度")}</h3>${paymentHtml(doc.paymentPlan, doc.currency)}
-  ${!internal && doc.showApproval ? `<section class="doc-approval"><h3>${escapeHtml(approvalCopy(doc).title)}</h3><p>${escapeHtml(approvalCopy(doc).status)}</p>${approvalCopy(doc).records ? `<p>${escapeHtml(approvalCopy(doc).records)}</p>` : ""}<small>${t("Manual internal approval record. These are not authenticated digital signatures.", "內部人手審批紀錄，並非經認證的電子簽署。")}</small></section>` : ""}
+  ${internal ? `<div class="doc-internal-total"><span>${t("Consultancy fee (whole service)", "顧問費用（整體服務）")} ${escapeHtml(doc.currency)}</span><strong>${doc.fee.toFixed(2)}</strong></div><section class="doc-report"><h3 class="doc-section">${t("Internal cost estimation", "內部成本估算")}</h3><div class="internal-costs">${doc.costs.rows.map(([label, value]) => `<div><span>${escapeHtml(label)}</span><strong>${value.toFixed(2)}</strong></div>`).join("")}<div class="highlight"><span>${t("Estimated cost", "估算成本")}</span><strong>${doc.costs.total.toFixed(2)}</strong></div><div class="highlight"><span>${t("Estimated profit", "估算利潤")}</span><strong>${doc.profit.toFixed(2)}</strong></div></div></section>` : ""}
+  <section class="doc-payment-page">
+    ${internal ? "" : `<div class="doc-summary"><div class="doc-notes"><h3>${t("Payment terms", "付款條款")}</h3><p>${escapeHtml(doc.notes || "—")}</p></div><div class="doc-totals"><h3>${t("Total", "總額")} · ${escapeHtml(doc.currency)}</h3><div><span>${t("Consultancy fee (whole service)", "顧問費用（整體服務）")}</span><strong>${doc.fee.toFixed(2)}</strong></div><div class="doc-grand">${doc.currency} ${doc.fee.toFixed(2)}</div></div></div>`}
+    <h3 class="doc-section">${t("Payment schedule", "付款安排及進度")}</h3>${paymentHtml(doc.paymentPlan, doc.currency)}
+    ${!internal && doc.showApproval ? `<section class="doc-approval"><h3>${escapeHtml(approvalCopy(doc).title)}</h3><p>${escapeHtml(approvalCopy(doc).status)}</p>${approvalCopy(doc).records ? `<p>${escapeHtml(approvalCopy(doc).records)}</p>` : ""}<small>${t("Manual internal approval record. These are not authenticated digital signatures.", "內部人手審批紀錄，並非經認證的電子簽署。")}</small></section>` : ""}
+  </section>
   <div class="doc-footer">Morphs Design Group</div>`;
 }
 
@@ -463,9 +466,17 @@ async function buildPdf(internal) {
   const body = rgb(0.22, 0.25, 0.26);
   const muted = rgb(0.4, 0.43, 0.46);
   const paper = rgb(241 / 255, 241 / 255, 241 / 255);
+  const softBg = rgb(244 / 255, 244 / 255, 244 / 255);
   const panel = rgb(232 / 255, 232 / 255, 232 / 255);
+  const lineColor = rgb(222 / 255, 226 / 255, 232 / 255);
   const fontFor = (text, isBold) => (/[^\u0000-\u024f]/.test(text) ? han : isBold ? bold : latin);
   const isHanFont = (font) => font === han && han !== latin;
+  const drawRightText = (text, rightX, textY, size, color, isBold = false) => {
+    const str = String(text ?? "");
+    const font = fontFor(str, isBold);
+    const w = font.widthOfTextAtSize(str, size);
+    page.drawText(str, { x: rightX - w, y: textY, size, font, color });
+  };
   const pages = [];
   let page;
   let y;
@@ -503,10 +514,10 @@ async function buildPdf(internal) {
     }
   };
   const band = (label) => {
-    ensure(36);
-    page.drawRectangle({ x: MARGIN, y: y - 20, width, height: 26, color: paper });
-    page.drawText(label, { x: MARGIN + 10, y: y - 11, size: 11, font: fontFor(label, true), color: blue });
-    y -= 34;
+    ensure(38);
+    page.drawRectangle({ x: MARGIN, y: y - 22, width, height: 28, color: paper });
+    page.drawText(label, { x: MARGIN + 12, y: y - 12, size: 10, font: fontFor(label, true), color: blue });
+    y -= 36;
   };
   addPage();
   write(internal ? t("Internal profit reference", "內部利潤參考") : t(doc.type, doc.type === "Invoice" ? "發票" : "報價單"), { size: 22, bold: true, color: blue });
@@ -515,8 +526,8 @@ async function buildPdf(internal) {
   const fromLines = wrap(party([doc.business, doc.businessAddress, doc.businessEmail, doc.businessPhone]), fontFor, 9, 218).slice(0, 6);
   const billLines = wrap(party([doc.client, doc.company, doc.address, doc.email, doc.phone]), fontFor, 9, 218).slice(0, 6);
   const partyHeight = Math.max(fromLines.length, billLines.length) * 13 + 36;
-  page.drawRectangle({ x: MARGIN, y: y - partyHeight + 8, width: 239, height: partyHeight, color: paper });
-  page.drawRectangle({ x: 310, y: y - partyHeight + 8, width: 239, height: partyHeight, color: paper });
+  page.drawRectangle({ x: MARGIN, y: y - partyHeight + 8, width: 239, height: partyHeight, color: softBg });
+  page.drawRectangle({ x: 310, y: y - partyHeight + 8, width: 239, height: partyHeight, color: softBg });
   page.drawText(t("From", "由"), { x: MARGIN + 10, y: y - 8, size: 10, font: fontFor(t("From", "由"), true), color: blue });
   page.drawText(t("Bill to", "致"), { x: 320, y: y - 8, size: 10, font: fontFor(t("Bill to", "致"), true), color: blue });
   fromLines.forEach((line, index) => {
@@ -537,49 +548,59 @@ async function buildPdf(internal) {
   y -= 4;
 
   if (internal) {
-    ensure(96);
+    ensure(86);
     const half = (width - 14) / 2;
-    page.drawRectangle({ x: MARGIN, y: y - 72, width: half, height: 84, color: panel });
-    page.drawRectangle({ x: MARGIN + half + 14, y: y - 72, width: half, height: 84, color: blue });
+    page.drawRectangle({ x: MARGIN, y: y - 58, width: half, height: 68, color: panel });
+    page.drawRectangle({ x: MARGIN + half + 14, y: y - 58, width: half, height: 68, color: blue });
     page.drawText(t("Estimated cost", "估算成本"), { x: MARGIN + 12, y: y - 8, size: 9, font: fontFor(t("Estimated cost", "估算成本"), false), color: blue });
-    page.drawText(doc.costs.total.toFixed(2), { x: MARGIN + 12, y: y - 44, size: 22, font: bold, color: orange });
+    page.drawText(doc.costs.total.toFixed(2), { x: MARGIN + 12, y: y - 38, size: 20, font: bold, color: orange });
     page.drawText(`${t("Estimated profit", "估算利潤")} · ${doc.currency}`, { x: MARGIN + half + 26, y: y - 8, size: 9, font: fontFor(t("Estimated profit", "估算利潤"), false), color: rgb(1, 1, 1) });
-    page.drawText(doc.profit.toFixed(2), { x: MARGIN + half + 26, y: y - 44, size: 22, font: bold, color: orange });
-    y -= 96;
+    page.drawText(doc.profit.toFixed(2), { x: MARGIN + half + 26, y: y - 38, size: 20, font: bold, color: orange });
+    y -= 78;
   }
 
   // Deliverables Table: 2 columns ONLY (Deliverable | Item). NO per-item Amount column.
-  const delivItemColX = PAGE[0] - MARGIN - 42;
+  const delivItemW = width * 0.12;
+  const delivItemCenter = PAGE[0] - MARGIN - delivItemW / 2;
   const drawDeliverablesHeader = () => {
     ensure(36);
-    page.drawRectangle({ x: MARGIN, y: y - 22, width, height: 30, color: blue });
-    page.drawText(t("Deliverable", "交付項目"), { x: MARGIN + 8, y: y - 12, size: 9, font: fontFor(t("Deliverable", "交付項目"), false), color: rgb(1, 1, 1) });
-    page.drawText(t("Item", "項次"), { x: delivItemColX, y: y - 12, size: 9, font: fontFor(t("Item", "項次"), false), color: rgb(1, 1, 1) });
-    y -= 40;
+    const topY = y + 8;
+    const headerH = 28;
+    page.drawRectangle({ x: MARGIN, y: topY - headerH, width, height: headerH, color: blue });
+    const dLabel = t("Deliverable", "交付項目");
+    const iLabel = t("Item", "項次");
+    page.drawText(dLabel, { x: MARGIN + 12, y: topY - 17, size: 8.5, font: fontFor(dLabel, true), color: rgb(1, 1, 1) });
+    const iFont = fontFor(iLabel, true);
+    page.drawText(iLabel, { x: delivItemCenter - iFont.widthOfTextAtSize(iLabel, 8.5) / 2, y: topY - 17, size: 8.5, font: iFont, color: rgb(1, 1, 1) });
+    y = topY - headerH;
   };
   drawDeliverablesHeader();
   const lineH = 13;
   const rowList = doc.deliverables.length ? doc.deliverables : [""];
   rowList.forEach((item, index) => {
     const vLines = hasRichText(item)
-      ? wrapStyledLines(item, fontFor, 9, width - 64, `${index + 1}. `)
+      ? wrapStyledLines(item, fontFor, 9, width - delivItemW - 24, `${index + 1}. `)
       : [{ indent: 0, runs: [{ text: "—", bold: false, italic: false, underline: false }] }];
-    const rowHeight = Math.max(22, vLines.length * lineH + 10);
+    const rowHeight = Math.max(28, vLines.length * lineH + 16);
     if (y - rowHeight < 64) {
       addPage();
       drawDeliverablesHeader();
     }
+    const rowBottom = y - rowHeight;
     if (index % 2 === 0) {
-      page.drawRectangle({ x: MARGIN, y: y - rowHeight + 13, width, height: rowHeight, color: paper });
+      page.drawRectangle({ x: MARGIN, y: rowBottom, width, height: rowHeight, color: softBg });
     }
+    page.drawLine({ start: { x: MARGIN, y: rowBottom }, end: { x: PAGE[0] - MARGIN, y: rowBottom }, thickness: 0.6, color: lineColor });
+    const textTopY = y - 16;
     vLines.forEach((vLine, lIdx) => {
-      drawStyledLine(page, vLine, MARGIN + 8, y - lIdx * lineH, 9, body, fontFor, isHanFont, ops);
+      drawStyledLine(page, vLine, MARGIN + 12, textTopY - lIdx * lineH, 9, body, fontFor, isHanFont, ops);
     });
     const itemLabel = String(index + 1);
-    page.drawText(itemLabel, { x: delivItemColX + 6, y, size: 9, font: latin, color: muted });
-    y -= rowHeight;
+    const iw = latin.widthOfTextAtSize(itemLabel, 8.5);
+    page.drawText(itemLabel, { x: delivItemCenter - iw / 2, y: textTopY, size: 8.5, font: latin, color: muted });
+    y = rowBottom;
   });
-  y -= 10;
+  y -= 16;
 
   if (internal) {
     ensure(28);
@@ -591,93 +612,186 @@ async function buildPdf(internal) {
     page.drawText(feeVal, { x: PAGE[0] - MARGIN - 10 - feeW, y: y - 9, size: 11, font: bold, color: orange });
     y -= 34;
 
+    // Keep Internal cost estimation heading + all cost rows together on one page.
+    ensure(126);
     band(t("Internal cost estimation", "內部成本估算"));
-    for (const [label, value] of doc.costs.rows) write(`${label}: ${value.toFixed(2)}`);
-    write(`${t("Estimated cost", "估算成本")}: ${doc.costs.total.toFixed(2)}`, { bold: true, color: blue });
-    write(`${t("Estimated profit", "估算利潤")}: ${doc.profit.toFixed(2)}`, { bold: true, color: orange });
-  } else {
-    // Whole-service total bar cleanly placed below the Deliverables table.
-    ensure(34);
-    page.drawRectangle({ x: MARGIN, y: y - 22, width, height: 30, color: blue });
-    const totalLabel = t("Total consultancy fee (whole service)", "顧問費用總額（整體服務）");
-    page.drawText(totalLabel, { x: MARGIN + 10, y: y - 12, size: 10, font: fontFor(totalLabel, true), color: rgb(1, 1, 1) });
-    const totalVal = `${doc.currency} ${doc.fee.toFixed(2)}`;
-    const totalW = bold.widthOfTextAtSize(totalVal, 12);
-    page.drawText(totalVal, { x: PAGE[0] - MARGIN - 10 - totalW, y: y - 12, size: 12, font: bold, color: orange });
-    y -= 42;
-
-    band(t("Payment terms", "付款條款"));
-    write(doc.notes || "—", { color: muted, size: 9 });
-    y -= 6;
+    for (const [label, value] of doc.costs.rows) write(`${label}: ${value.toFixed(2)}`, { size: 9 });
+    write(`${t("Estimated cost", "估算成本")}: ${doc.costs.total.toFixed(2)}`, { size: 9.5, bold: true, color: blue });
+    write(`${t("Estimated profit", "估算利潤")}: ${doc.profit.toFixed(2)}`, { size: 9.5, bold: true, color: orange });
   }
 
-  // Keep Payment schedule heading, subheading, table header, and first row together.
-  ensure(120);
+  // Payment page ALWAYS starts on a new page, matching the preview layout.
+  addPage();
+
+  if (!internal) {
+    const gap = 14;
+    const termsW = Math.round(((width - gap) * 1.4) / 2.5);
+    const totalsX = MARGIN + termsW + gap;
+    const totalsW = width - termsW - gap;
+    const notesLineH = 12.5;
+    const notesMaxW = termsW - 28;
+    const notesLines = String(doc.notes || "—")
+      .split("\n")
+      .flatMap((paragraph) => wrap(paragraph, fontFor, 8.5, notesMaxW, false));
+    const maxNotesOnPage = Math.max(4, Math.floor((y - 260 - 52) / notesLineH));
+    const boxNotesLines = notesLines.slice(0, maxNotesOnPage);
+    const overflowNotesLines = notesLines.slice(maxNotesOnPage);
+
+    const feeText = t("Consultancy fee (whole service)", "顧問費用（整體服務）");
+    const feeAmtStr = doc.fee.toFixed(2);
+    const feeAmtW = fontFor(feeAmtStr, true).widthOfTextAtSize(feeAmtStr, 8.5);
+    const feeLabelLines = wrap(feeText, fontFor, 8.5, Math.max(60, totalsW - 28 - feeAmtW - 8), false);
+    const summaryTop = y + 8;
+    const leftNeedH = 38 + boxNotesLines.length * notesLineH + 14;
+    const rightNeedH = 32 + 16 + feeLabelLines.length * 12 + 54;
+    const summaryH = Math.max(132, leftNeedH, rightNeedH);
+    const summaryBottom = summaryTop - summaryH;
+
+    // Left card: Payment terms
+    page.drawRectangle({ x: MARGIN, y: summaryBottom, width: termsW, height: summaryH, color: softBg });
+    const ptTitle = t("Payment terms", "付款條款");
+    page.drawText(ptTitle, { x: MARGIN + 14, y: summaryTop - 20, size: 9, font: fontFor(ptTitle, true), color: blue });
+    boxNotesLines.forEach((line, idx) => {
+      if (line) {
+        page.drawText(line, { x: MARGIN + 14, y: summaryTop - 42 - idx * notesLineH, size: 8.5, font: fontFor(line, false), color: body });
+      }
+    });
+
+    // Right card: Total · <CURRENCY>
+    page.drawRectangle({ x: totalsX, y: summaryBottom, width: totalsW, height: summaryH, color: paper });
+    const totHeaderH = 30;
+    page.drawRectangle({ x: totalsX, y: summaryTop - totHeaderH, width: totalsW, height: totHeaderH, color: blue });
+    const totHeader = `${t("Total", "總額")} · ${doc.currency}`;
+    page.drawText(totHeader, { x: totalsX + 14, y: summaryTop - 19, size: 9, font: fontFor(totHeader, true), color: rgb(1, 1, 1) });
+
+    const feeRowTop = summaryTop - totHeaderH - 18;
+    feeLabelLines.forEach((line, idx) => {
+      page.drawText(line, { x: totalsX + 14, y: feeRowTop - idx * 12, size: 8.5, font: fontFor(line, false), color: body });
+    });
+    drawRightText(feeAmtStr, totalsX + totalsW - 14, feeRowTop, 8.5, orange, true);
+
+    const grandStr = `${doc.currency} ${doc.fee.toFixed(2)}`;
+    let grandSize = 20;
+    while (grandSize > 12 && bold.widthOfTextAtSize(grandStr, grandSize) > totalsW - 28) {
+      grandSize -= 1;
+    }
+    const grandY = feeRowTop - feeLabelLines.length * 12 - 26;
+    page.drawText(grandStr, { x: totalsX + 14, y: Math.max(summaryBottom + 20, grandY), size: grandSize, font: bold, color: orange });
+
+    y = summaryBottom - 22;
+
+    if (overflowNotesLines.length) {
+      for (const line of overflowNotesLines) {
+        ensure(notesLineH);
+        if (line) page.drawText(line, { x: MARGIN + 14, y, size: 8.5, font: fontFor(line, false), color: body });
+        y -= notesLineH;
+      }
+      y -= 10;
+    }
+  }
+
   band(t("Payment schedule", "付款安排及進度"));
-  write(doc.paymentPlan.heading, { size: 9.5, bold: true, color: blue });
+  write(doc.paymentPlan.heading, { size: 9, bold: true, color: blue });
   y -= 4;
 
-  const colStage = MARGIN; // w=82
-  const colDesc = MARGIN + 84; // w=282
-  const colPct = PAGE[0] - MARGIN - 134; // w=54
-  const colAmt = PAGE[0] - MARGIN - 76; // w=76
+  // 4-column table matching preview CSS proportions: 18% | 48% | 12% | 22%.
+  const stageW = width * 0.18;
+  const descW = width * 0.48;
+  const pctW = width * 0.12;
+  const colStageX = MARGIN;
+  const colDescX = colStageX + stageW;
+  const colPctRight = colDescX + descW + pctW - 12;
+  const colAmtRight = PAGE[0] - MARGIN - 12;
+  const amtHeaderLabel = `${t("Amount", "金額")} (${doc.currency})`;
   const drawScheduleHeader = () => {
-    ensure(30);
-    page.drawRectangle({ x: MARGIN, y: y - 18, width, height: 24, color: blue });
-    page.drawText(t("Stage", "階段"), { x: colStage + 6, y: y - 10, size: 8.5, font: fontFor(t("Stage", "階段"), false), color: rgb(1, 1, 1) });
-    page.drawText(t("Milestone / Deliverable", "付款條件／交付項目"), { x: colDesc + 4, y: y - 10, size: 8.5, font: fontFor(t("Milestone / Deliverable", "付款條件／交付項目"), false), color: rgb(1, 1, 1) });
-    page.drawText(t("Share", "比例"), { x: colPct + 6, y: y - 10, size: 8.5, font: fontFor(t("Share", "比例"), false), color: rgb(1, 1, 1) });
-    page.drawText(t("Amount", "金額"), { x: colAmt + 6, y: y - 10, size: 8.5, font: fontFor(t("Amount", "金額"), false), color: rgb(1, 1, 1) });
-    y -= 34;
+    ensure(34);
+    const topY = y + 8;
+    const headerH = 28;
+    page.drawRectangle({ x: MARGIN, y: topY - headerH, width, height: headerH, color: blue });
+    const stageLbl = t("Stage", "階段");
+    const descLbl = t("Milestone / Deliverable Completed", "付款條件／完成交付項目");
+    const shareLbl = t("Share", "比例");
+    page.drawText(stageLbl, { x: colStageX + 12, y: topY - 17, size: 8.5, font: fontFor(stageLbl, true), color: rgb(1, 1, 1) });
+    page.drawText(descLbl, { x: colDescX + 8, y: topY - 17, size: 8.5, font: fontFor(descLbl, true), color: rgb(1, 1, 1) });
+    drawRightText(shareLbl, colPctRight, topY - 17, 8.5, rgb(1, 1, 1), true);
+    drawRightText(amtHeaderLabel, colAmtRight, topY - 17, 8.5, rgb(1, 1, 1), true);
+    y = topY - headerH;
   };
   drawScheduleHeader();
 
   doc.paymentPlan.rows.forEach((row, idx) => {
+    const stageLines = wrap(row.stage, fontFor, 8.5, stageW - 18, true);
     const descLines = hasRichText(row.description)
-      ? wrapStyledLines(row.description, fontFor, 8.5, 272)
+      ? wrapStyledLines(row.description, fontFor, 8.5, descW - 16)
       : [{ indent: 0, runs: [{ text: "—", bold: false, italic: false, underline: false }] }];
-    const rowHeight = Math.max(22, descLines.length * 12 + 10);
+    const rowLines = Math.max(stageLines.length, descLines.length);
+    const rowHeight = Math.max(30, rowLines * 12 + 16);
     if (y - rowHeight < 64) {
       addPage();
       drawScheduleHeader();
     }
+    const rowBottom = y - rowHeight;
     if (idx % 2 === 0) {
-      page.drawRectangle({ x: MARGIN, y: y - rowHeight + 13, width, height: rowHeight, color: paper });
+      page.drawRectangle({ x: MARGIN, y: rowBottom, width, height: rowHeight, color: softBg });
     }
-    page.drawText(row.stage, { x: colStage + 6, y, size: 8.5, font: fontFor(row.stage, true), color: blue });
-    descLines.forEach((vLine, lIdx) => {
-      drawStyledLine(page, vLine, colDesc + 4, y - lIdx * 12, 8.5, body, fontFor, isHanFont, ops);
+    page.drawLine({ start: { x: MARGIN, y: rowBottom }, end: { x: PAGE[0] - MARGIN, y: rowBottom }, thickness: 0.6, color: lineColor });
+    const textTopY = y - 16;
+    stageLines.forEach((line, lIdx) => {
+      page.drawText(line, { x: colStageX + 12, y: textTopY - lIdx * 12, size: 8.5, font: fontFor(line, true), color: blue });
     });
-    const pctStr = fmtPct(row.percent);
-    page.drawText(pctStr, { x: colPct + 6, y, size: 8.5, font: bold, color: orange });
-    const amtStr = fmtAmount(row.amount);
-    const amtW = latin.widthOfTextAtSize(amtStr, 8.5);
-    page.drawText(amtStr, { x: PAGE[0] - MARGIN - 6 - amtW, y, size: 8.5, font: latin, color: body });
-    y -= rowHeight;
+    descLines.forEach((vLine, lIdx) => {
+      drawStyledLine(page, vLine, colDescX + 8, textTopY - lIdx * 12, 8.5, body, fontFor, isHanFont, ops);
+    });
+    drawRightText(fmtPct(row.percent), colPctRight, textTopY, 8.5, orange, true);
+    drawRightText(fmtAmount(row.amount), colAmtRight, textTopY, 8.5, orange, false);
+    y = rowBottom;
   });
 
-  // Schedule Total row
-  ensure(24);
-  page.drawRectangle({ x: MARGIN, y: y - 14, width, height: 22, color: panel });
+  // Schedule Total row with crisp top rule matching preview CSS.
+  ensure(30);
+  const totalH = 28;
+  const totalBottom = y - totalH;
+  page.drawRectangle({ x: MARGIN, y: totalBottom, width, height: totalH, color: panel });
+  page.drawLine({ start: { x: MARGIN, y }, end: { x: PAGE[0] - MARGIN, y }, thickness: 1.5, color: blue });
+  page.drawLine({ start: { x: MARGIN, y: totalBottom }, end: { x: PAGE[0] - MARGIN, y: totalBottom }, thickness: 0.6, color: lineColor });
+  const totalTextY = totalBottom + 10.5;
   const schedLabel = t("Total schedule", "付款合計");
-  page.drawText(schedLabel, { x: colStage + 6, y: y - 7, size: 8.5, font: fontFor(schedLabel, true), color: blue });
-  page.drawText(fmtPct(doc.paymentPlan.totalPct), { x: colPct + 6, y: y - 7, size: 8.5, font: bold, color: blue });
-  const schedAmtStr = `${doc.currency} ${fmtAmount(doc.paymentPlan.totalAmount)}`;
-  const schedAmtW = bold.widthOfTextAtSize(schedAmtStr, 8.5);
-  page.drawText(schedAmtStr, { x: PAGE[0] - MARGIN - 6 - schedAmtW, y: y - 7, size: 8.5, font: bold, color: orange });
-  y -= 28;
+  page.drawText(schedLabel, { x: colStageX + 12, y: totalTextY, size: 8.5, font: fontFor(schedLabel, true), color: blue });
+  drawRightText(fmtPct(doc.paymentPlan.totalPct), colPctRight, totalTextY, 8.5, blue, true);
+  drawRightText(fmtAmount(doc.paymentPlan.totalAmount), colAmtRight, totalTextY, 8.5, orange, true);
+  y = totalBottom - 22;
 
   if (!internal && doc.showApproval) {
     const approval = approvalCopy(doc);
-    band(approval.title);
-    write(approval.status, { bold: true, color: blue });
-    if (approval.records) write(approval.records);
+    const apLines = approval.records ? wrap(approval.records, fontFor, 8.5, width - 28, false) : [];
+    const noteText = t("Manual internal approval record. These are not authenticated digital signatures.", "內部人手審批紀錄，並非經認證的電子簽署。");
+    const noteLines = wrap(noteText, fontFor, 7.5, width - 28, false);
+    const apH = 44 + apLines.length * 12 + noteLines.length * 10;
+    ensure(apH + 8);
+    const apBottom = y - apH + 8;
+    page.drawRectangle({ x: MARGIN, y: apBottom, width, height: apH, color: softBg });
+    page.drawRectangle({ x: MARGIN, y: apBottom, width: 3, height: apH, color: blue });
+    page.drawText(approval.title, { x: MARGIN + 14, y: y - 10, size: 9, font: fontFor(approval.title, true), color: blue });
+    page.drawText(approval.status, { x: MARGIN + 14, y: y - 24, size: 8.5, font: fontFor(approval.status, true), color: blue });
+    let curY = y - 38;
+    apLines.forEach((line) => {
+      page.drawText(line, { x: MARGIN + 14, y: curY, size: 8.5, font: fontFor(line, false), color: body });
+      curY -= 12;
+    });
+    noteLines.forEach((line) => {
+      page.drawText(line, { x: MARGIN + 14, y: curY, size: 7.5, font: fontFor(line, false), color: muted });
+      curY -= 10;
+    });
+    y = apBottom - 16;
   }
+
   pages.forEach((item, index) => {
     item.drawRectangle({ x: 0, y: 0, width: PAGE[0], height: 42, color: blue });
     item.drawRectangle({ x: MARGIN, y: 42, width: 36, height: 3, color: orange });
     item.drawText("Morphs Design Group", { x: MARGIN, y: 19, size: 9, font: bold, color: rgb(1, 1, 1) });
-    item.drawText(`${index + 1} / ${pages.length}`, { x: PAGE[0] - MARGIN - 28, y: 19, size: 8, font: latin, color: rgb(0.92, 0.92, 0.92) });
+    const pageNum = `${index + 1} / ${pages.length}`;
+    const pnW = latin.widthOfTextAtSize(pageNum, 8);
+    item.drawText(pageNum, { x: PAGE[0] - MARGIN - pnW, y: 19, size: 8, font: latin, color: rgb(0.92, 0.92, 0.92) });
   });
   pdf.setTitle(`${!internal && doc.draft ? "DRAFT · " : ""}${internal ? "INTERNAL · " : ""}${doc.type} ${doc.number}`);
   pdf.setAuthor("Morphs Design Group");
