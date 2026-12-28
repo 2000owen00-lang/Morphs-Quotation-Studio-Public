@@ -294,4 +294,212 @@ html[data-theme=dark] .file-error {
   outline-offset: 4px;
   border-radius: 8px;
 }
+
+/* Top-left Google Drive controls */
+.gdrive-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
+  width: 100%;
+}
+.side-nav .project-actions .gdrive-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  width: 100%;
+  padding: 6px 8px;
+  font-weight: 600;
+  font-size: 0.76rem;
+  line-height: 1.2;
+}
+.gdrive-button .gdrive-g-icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.gdrive-button span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gdrive-button[data-connected="true"] {
+  box-shadow: inset 3px 0 0 #34a853;
+}
+.side-nav .project-actions .gdrive-settings-btn {
+  width: 32px;
+  min-width: 32px;
+  min-height: 38px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 0.9rem;
+}
+
+/* Native Google Drive modal dialog */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.gdrive-dialog {
+  width: min(520px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.32);
+  overflow: auto;
+}
+.gdrive-dialog::backdrop {
+  background: rgba(15, 20, 32, 0.56);
+  backdrop-filter: blur(2px);
+}
+.gdrive-dialog-inner {
+  display: grid;
+  gap: 14px;
+  padding: 20px 22px 22px;
+}
+.gdrive-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.gdrive-dialog-head h1 {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.25;
+  color: var(--blue);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.gdrive-dialog-head .gdrive-g-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.gdrive-dialog-close {
+  min-height: 34px;
+  padding: 4px 12px;
+}
+.gdrive-auth-state {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: var(--raise, #f1f3f8);
+  color: var(--blue);
+  border: 1px solid var(--line);
+}
+.gdrive-auth-state[data-state="connected"] {
+  background: #ecfdf5;
+  border-color: #86efac;
+  color: #166534;
+}
+.gdrive-auth-state[data-state="setup"] {
+  background: #fff7ed;
+  border-color: #fdba74;
+  color: #9a3412;
+}
+.gdrive-dialog-lead {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.gdrive-form {
+  display: grid;
+  gap: 10px;
+}
+.gdrive-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.gdrive-form input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.82rem;
+}
+.gdrive-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.8rem;
+}
+.gdrive-links a {
+  color: #ec5800;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.gdrive-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+.gdrive-dialog-actions .primary {
+  background: #ec5800;
+  border-color: #ec5800;
+  color: #fff;
+}
+.gdrive-dialog-actions .primary:hover {
+  background: #d24d00;
+  color: #fff;
+}
+.gdrive-dialog-msg {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  border: 1px solid var(--line);
+  background: var(--raise, #f4f5f9);
+  color: var(--ink);
+}
+.gdrive-dialog-msg[hidden] { display: none !important; }
+.gdrive-dialog-msg[data-kind="error"] {
+  background: #fff1eb;
+  border-color: #c2410c;
+  color: #9a3412;
+}
+.gdrive-dialog-msg[data-kind="ok"] {
+  background: #ecfdf5;
+  border-color: #86efac;
+  color: #166534;
+}
+html[data-theme=dark]:not([data-project-nature]) .gdrive-dialog {
+  background: #161616;
+  color: #f3f3f3;
+  border-color: #2f2f2f;
+}
+html[data-theme=dark]:not([data-project-nature]) .gdrive-dialog-head h1 {
+  color: #fff;
+}
+html[data-theme=dark]:not([data-project-nature]) .gdrive-form input {
+  background: #101010;
+  color: #fff;
+  border-color: #3a3a3a;
+}
 html[data-theme=dark] .cost-sum { color: #f3f3f3; }

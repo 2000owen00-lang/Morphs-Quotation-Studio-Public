@@ -738,28 +738,34 @@ function readConsultInputs() {
   window.MorphsConsultState = () => ({ ...state.consult, deliverables: [...state.consult.deliverables] });
 }
 
+function enrichSaveText(rawText) {
+  try {
+    readConsultInputs();
+    const data = JSON.parse(rawText);
+    const percents = state.progress.map((item) => num(item.percent));
+    data.projectNature = state.confirmed;
+    data.consultancy = state.consult;
+    data.progressPayment = {
+      on: state.confirmed === "consultancy" ? state.consult.paymentMethod === "progress" : printMethod() === "progress",
+      percents,
+      items: state.progress.map((item) => ({ percent: num(item.percent), description: item.description || "" })),
+    };
+    data.progressPercents = percents;
+    return JSON.stringify(data, null, 2);
+  } catch {
+    return rawText;
+  }
+}
+
 function wrapLibrary() {
+  window.MorphsEnrichSaveText = enrichSaveText;
+  window.MorphsMarkNatureClean = () => { state.extraDirty = false; };
   const library = window.MorphsLibrary;
   if (!library || library.__natureWrapped) return;
   const save = library.save.bind(library);
   const open = library.open.bind(library);
   library.save = async (input) => {
-    try {
-      readConsultInputs();
-      const data = JSON.parse(input.text);
-      const percents = state.progress.map((item) => num(item.percent));
-      data.projectNature = state.confirmed;
-      data.consultancy = state.consult;
-      data.progressPayment = {
-        on: state.confirmed === "consultancy" ? state.consult.paymentMethod === "progress" : printMethod() === "progress",
-        percents,
-        items: state.progress.map((item) => ({ percent: num(item.percent), description: item.description || "" })),
-      };
-      data.progressPercents = percents;
-      input = { ...input, text: JSON.stringify(data, null, 2) };
-    } catch {
-      /* keep the original studio file if it is not JSON */
-    }
+    input = { ...input, text: enrichSaveText(input.text) };
     const result = await save(input);
     if (result?.ok) state.extraDirty = false;
     return result;

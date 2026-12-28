@@ -51,6 +51,8 @@ window.MorphsLibrary = {
   openFile(file) {
     return readLocalJsonFile(file);
   },
+  decodeBuffer,
+  suggestName,
   normalizeJsonText: normalizeOpenedJsonText,
   queueJob(id) {
     queuedJob = typeof id === "string" ? id : "";
@@ -436,11 +438,15 @@ function normalizeOpenedJsonText(rawText) {
 
 async function save(input) {
   const target = typeof input?.target === "string" ? input.target : "";
+  const gdrive = /^gdrive:(.+)$/i.exec(target);
   const drive = /^onedrive:(.+)$/i.exec(target);
   const library = /^db:([0-9a-f-]{36})$/i.exec(target);
+  if (gdrive && input?.saveAs !== true && typeof window.MorphsGoogleDrive?.saveExistingDriveFile === "function") {
+    return window.MorphsGoogleDrive.saveExistingDriveFile(gdrive[1], input.text, input.name);
+  }
   if (input?.saveAs === true || (!drive && !library)) {
     const downloaded = downloadJson(suggestName(input?.name, input?.text), input?.text);
-    if (!downloaded.ok || !drive) return { ...downloaded, target: drive ? target : null, location: downloaded.ok && !drive ? t("Downloads", "下載資料夾") : downloaded.location };
+    if (!downloaded.ok || !drive) return { ...downloaded, target: drive ? target : (gdrive ? target : null), location: downloaded.ok && !drive ? t("Downloads", "下載資料夾") : downloaded.location };
     return { ...downloaded, target, modified: input?.knownModified ?? null, location: "OneDrive" };
   }
   if (drive) {
