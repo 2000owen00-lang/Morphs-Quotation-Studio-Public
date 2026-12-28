@@ -87,6 +87,9 @@
 #document .doc-colour{display:flex;align-items:center;gap:6px;font-size:11px;margin-top:5px}
 #document .doc-swatch{display:inline-block;width:24px;height:12px;border:1px solid #777;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 #document .doc-estimate{display:block;font-size:9px;line-height:1.45;white-space:pre-line;color:#666;margin-top:5px}
+#document .doc-deliverables-table .doc-deliv-main-col{width:88%}
+#document .doc-deliverables-table .doc-deliv-item-col{width:12%}
+#document .doc-deliverables-table th.doc-item-col,#document .doc-deliverables-table td.doc-item-col{text-align:center}
 #document .doc-deliverable-cell{display:flex;gap:6px;align-items:flex-start}
 #document .doc-deliverable-num{font-weight:700;flex:none;color:var(--blue)}
 #document .doc-rich-text{white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}
@@ -95,5 +98,20 @@
 #document .doc-rich-text u{text-decoration:underline;text-underline-offset:2px}
 #document .doc-payment-plan{display:grid;gap:8px;margin-bottom:var(--space-5);font-size:var(--text-xs)}
 #document .doc-payment-heading{margin:0;color:var(--blue)}
-#document .doc-payment-row{padding:8px 10px;background:#f4f4f4;border-left:3px solid var(--blue)}
-#document .doc-payment-desc{margin-top:4px;color:var(--muted)}
+#document .doc-schedule-table .sched-stage{width:18%}
+#document .doc-schedule-table .sched-desc{width:48%}
+#document .doc-schedule-table .sched-pct{width:12%}
+#document .doc-schedule-table .sched-amt{width:22%}
+#document .doc-schedule-table th:nth-child(3),#document .doc-schedule-table td.doc-pct-col{text-align:right;font-variant-numeric:tabular-nums}
+#document .doc-schedule-table th:last-child,#document .doc-schedule-table td.doc-sched-amt-col{text-align:right;font-variant-numeric:tabular-nums}
+#document .doc-schedule-table td.doc-pct-col{color:var(--orange)}
+#document .doc-schedule-total td{background:#e8e8e8;border-top:2px solid var(--blue);font-weight:700}
+#document .doc-schedule-total td.doc-pct-col{color:var(--blue)}
+#document .doc-schedule-total td.doc-sched-amt-col{color:var(--orange)}
+#document[data-doc-nature="consultancy"] .doc-deliverables-table td:last-child{color:var(--muted)}
+@media(max-width:700px){
+ #document .doc-schedule-table .sched-stage{width:22%}
+ #document .doc-schedule-table .sched-desc{width:40%}
+ #document .doc-schedule-table .sched-pct{width:14%}
+ #document .doc-schedule-table .sched-amt{width:24%}
+}

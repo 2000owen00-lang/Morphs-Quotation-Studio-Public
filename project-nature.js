@@ -1,8 +1,8 @@
 import { startWebsiteOpening, WORDMARK_SVG } from "./website-opening.js";
 import { mountNatureHeroGlow } from "./nature-choice-glow.js?v=preview-1";
 import { installDocumentGraphic } from "./document-graphic.js?v=consult-pdf-2";
-import { installConsultancyPdf } from "./consultancy-pdf.js?v=consult-rich-4";
-import { installStudioPreview, renderPreviewPage, placeApproval, keepLanguage } from "./studio-preview.js?v=consult-rich-4";
+import { installConsultancyPdf } from "./consultancy-pdf.js?v=consult-rich-5";
+import { installStudioPreview, renderPreviewPage, placeApproval, keepLanguage } from "./studio-preview.js?v=consult-rich-5";
 import {
   richTextToHtml,
   richTextToPlain,
@@ -14,7 +14,7 @@ import {
   handleRichEditorPaste,
   syncRichToolbarStates,
   wireRichToolbarFallback,
-} from "./rich-text.js?v=consult-rich-4";
+} from "./rich-text.js?v=consult-rich-5";
 
 const PRINT_TABS = [
   ["database", "00", "nature"],
@@ -293,6 +293,27 @@ function paintConsultEstimate() {
     const badgeHtml = `<span>${title}</span><strong>${status} ${count}/${required}</strong><small>${need}</small>`;
     if (badge.className !== badgeClass) badge.className = badgeClass;
     if (badge.innerHTML !== badgeHtml) badge.innerHTML = badgeHtml;
+
+    // Keep #approval-box on 05 Preview consistent with the Consultancy fee threshold.
+    const boxStatus = document.querySelector("#approval-box .approval-status");
+    if (boxStatus) {
+      const boxCls = `approval-status ${complete ? "is-complete" : "is-pending"}`;
+      if (boxStatus.className !== boxCls) boxStatus.className = boxCls;
+      const boxBadge = boxStatus.querySelector(".badge");
+      if (boxBadge) {
+        const bCls = `badge ${complete ? "is-ok" : "is-warn"}`;
+        if (boxBadge.className !== bCls) boxBadge.className = bCls;
+        const bText = complete
+          ? (lang() === "zh" ? "審批已完成。" : "APPROVAL COMPLETE.")
+          : (lang() === "zh" ? "審批未完成。" : "APPROVAL INCOMPLETE.");
+        if (boxBadge.textContent !== bText) boxBadge.textContent = bText;
+      }
+      const boxNeed = boxStatus.querySelector("strong");
+      if (boxNeed && boxNeed.textContent !== need) boxNeed.textContent = need;
+      const boxCount = boxStatus.querySelector("span:last-child");
+      const countText = `${count}/${required}`;
+      if (boxCount && boxCount.textContent !== countText) boxCount.textContent = countText;
+    }
   }
 }
 
@@ -722,6 +743,7 @@ function wrapLibrary() {
   const open = library.open.bind(library);
   library.save = async (input) => {
     try {
+      readConsultInputs();
       const data = JSON.parse(input.text);
       const percents = state.progress.map((item) => num(item.percent));
       data.projectNature = state.confirmed;
@@ -742,19 +764,36 @@ function wrapLibrary() {
   };
   library.open = async () => {
     const result = await open();
-    if (result?.ok && typeof result.text === "string") hydrate(result.text);
+    if (result?.ok && typeof result.text === "string") {
+      hydrate(result.text, false);
+      // Re-run after app.js Rn() -> at() -> Me(yn) completes so the opened project
+      // is immediately shown instead of getting reset back to 00 Project Nature.
+      setTimeout(() => hydrate(result.text, true), 0);
+    }
     return result;
   };
   library.__natureWrapped = true;
 }
 
-function hydrate(text) {
+function hydrate(text, navigate = false) {
   try {
-    const data = JSON.parse(text);
+    const cleanText = String(text ?? "").replace(/^\uFEFF/, "");
+    const data = JSON.parse(cleanText);
+    if (!data || typeof data !== "object" || Array.isArray(data)) return;
     if (data.projectNature === "print" || data.projectNature === "consultancy") {
       state.confirmed = data.projectNature;
       state.pending = data.projectNature;
       document.documentElement.dataset.projectNature = state.confirmed;
+      applyNatureUi();
+    } else if (data.consultancy && typeof data.consultancy === "object") {
+      state.confirmed = "consultancy";
+      state.pending = "consultancy";
+      document.documentElement.dataset.projectNature = "consultancy";
+      applyNatureUi();
+    } else if (Array.isArray(data.plates)) {
+      state.confirmed = "print";
+      state.pending = "print";
+      document.documentElement.dataset.projectNature = "print";
       applyNatureUi();
     }
     if (data.consultancy && typeof data.consultancy === "object") {
@@ -784,6 +823,14 @@ function hydrate(text) {
     renderConsult();
     paintProgress();
     paintNav();
+    applyNatureUi();
+    updateProgressDerivedUi();
+    paintConsultEstimate();
+    if (navigate && state.confirmed) {
+      const target = state.confirmed === "consultancy" ? "scope" : "plates";
+      go(target);
+      renderPreviewPage();
+    }
   } catch {
     /* ignore invalid files; the studio already reports them */
   }

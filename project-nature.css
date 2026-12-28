@@ -244,4 +244,18 @@
   .preview-row { flex-direction: column; gap: 4px; }
   .preview-val { max-width: 100%; text-align: left; }
 }
+.output-status {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 4px;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+.output-status[data-kind="error"] { background: #9a3412; color: #fff; }
+.output-status[data-kind="warn"] { background: #b45309; color: #fff; }
+.output-status[data-kind="ok"] { background: #166534; color: #fff; }
+.output-status[hidden] { display: none !important; }
 html[data-theme=dark] .cost-sum { color: #f3f3f3; }
