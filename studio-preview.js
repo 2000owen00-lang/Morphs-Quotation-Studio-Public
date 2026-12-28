@@ -1,3 +1,5 @@
+import { richTextToHtml, hasRichText } from "./rich-text.js?v=consult-rich-2";
+
 const STUDIO_VERSION = "2.8.0";
 
 function lang() {
@@ -30,28 +32,56 @@ function money(value) {
   const n = Number(value);
   return Number.isFinite(n) ? n.toFixed(2) : "0.00";
 }
+function num(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
 function nature() {
   return document.documentElement.dataset.projectNature === "consultancy" ? "consultancy" : "print";
 }
 function consult() {
   return window.MorphsConsultState?.() || {};
 }
-function progressPercents() {
-  return (window.MorphsPaymentProgress?.() || []).map(Number).filter((n) => Number.isFinite(n));
-}
-function paymentLine(total) {
-  if (nature() === "consultancy") {
-    const state = consult();
-    const method = state.paymentMethod || "full";
-    if (method === "deposit") return `D/P + B/P · ${text(state.depositPercent)}%`;
-    if (method === "progress") return `P/P · ${progressPercents().map((n) => `${n}%`).join(" / ") || "—"}`;
-    return "F/P · 100%";
+function progressItems() {
+  if (typeof window.MorphsPaymentItems === "function") {
+    return window.MorphsPaymentItems();
   }
-  const method = document.querySelector("#payment-method")?.value || "full";
-  if (method === "deposit") return `D/P + B/P · ${text(document.querySelector("#deposit-percent")?.value)}%`;
-  if (method === "progress") return `P/P · ${progressPercents().map((n) => `${n}%`).join(" / ") || "—"}`;
-  const grand = document.querySelector("#grand")?.textContent?.trim();
-  return grand ? `F/P · ${grand}` : "F/P · 100%";
+  return (window.MorphsPaymentProgress?.() || []).map((n) => ({ percent: Number(n), description: "" }));
+}
+function paymentHtml(total, currency) {
+  const activeMethod = nature() === "consultancy"
+    ? (consult().paymentMethod || "full")
+    : (document.querySelector("#payment-method")?.value || "full");
+  if (activeMethod === "deposit") {
+    const rawPct = nature() === "consultancy"
+      ? consult().depositPercent
+      : document.querySelector("#deposit-percent")?.value;
+    const pct = num(rawPct);
+    return escapeHtml(`D/P + B/P · ${pct}%`);
+  }
+  if (activeMethod === "progress") {
+    const items = progressItems();
+    if (!items.length) return "P/P · —";
+    const base = num(total);
+    return `<div class="preview-rich-list">${items.map((item, idx) => {
+      const pct = num(item.percent);
+      const amt = base ? ` · ${escapeHtml(currency)} ${money(Math.round(base * pct) / 100)}` : "";
+      const desc = hasRichText(item.description) ? `<div class="preview-rich-desc">${richTextToHtml(item.description)}</div>` : "";
+      return `<div class="preview-progress-item"><span>${t("Progress", "進度")} ${idx + 1}: ${pct}%${amt}</span>${desc}</div>`;
+    }).join("")}</div>`;
+  }
+  if (nature() !== "consultancy") {
+    const grand = document.querySelector("#grand")?.textContent?.trim();
+    return escapeHtml(grand ? `F/P · ${grand}` : "F/P · 100%");
+  }
+  return "F/P · 100%";
+}
+function deliverablesHtml(list) {
+  const items = (list || []).filter((item) => hasRichText(item));
+  if (!items.length) return "—";
+  return `<div class="preview-rich-list">${items.map((item, idx) => (
+    `<div class="preview-deliverable-item"><span class="preview-num">${idx + 1}.</span><span class="preview-rich-body">${richTextToHtml(item)}</span></div>`
+  )).join("")}</div>`;
 }
 function plateRows() {
   return [...document.querySelectorAll("#plate-list .plate")].map((plate, index) => {
@@ -63,18 +93,19 @@ function plateRows() {
 }
 function consultCost() {
   const c = consult();
-  const n = (value) => {
-    const next = Number(value);
-    return Number.isFinite(next) ? next : 0;
-  };
-  return n(c.labourHours) * n(c.labourRate) + n(c.filamentCost) + n(c.machineHours) * n(c.machineRate) + n(c.other) + n(c.packaging);
+  const machine = c.machineCost != null && c.machineCost !== ""
+    ? num(c.machineCost)
+    : num(c.machineHours) * num(c.machineRate);
+  return num(c.labourHours) * num(c.labourRate) + num(c.filamentCost) + machine + num(c.packaging) + num(c.other);
 }
 function optional(label, value) {
   const next = String(value ?? "").trim();
-  return next ? [[label, next]] : [];
+  return next ? [[label, escapeHtml(next)]] : [];
 }
 function rows(items) {
-  return items.map(([label, value]) => `<div class="preview-row"><span>${escapeHtml(label)}</span><strong>${escapeHtml(text(value))}</strong></div>`).join("");
+  return items.map(([label, value, isHtml]) => (
+    `<div class="preview-row"><span>${escapeHtml(label)}</span><div class="preview-val">${isHtml ? value : escapeHtml(text(value))}</div></div>`
+  )).join("");
 }
 
 export function studioVersion() {
@@ -108,31 +139,31 @@ export function renderPreviewPage() {
   const dates = [field("date"), field("due")].filter(Boolean).join(" → ");
   const common = [
     [t("Document", "文件"), `${text(field("type"))} ${text(field("number"))}`],
-    ...optional(t("Dates", "日期"), dates),
+    ...optional(t("Dates", "日期"), dates).map(([k, v]) => [k, v, true]),
     [t("Project", "項目"), field("project")],
     [t("From", "由"), field("business")],
     [t("Client", "客戶"), field("client")],
     [t("Company", "公司"), field("company")],
-    ...optional(t("Contact", "聯絡"), [field("email"), field("phone")].filter(Boolean).join(" · ")),
-    ...optional(t("Notes", "備註"), userNotes()),
+    ...optional(t("Contact", "聯絡"), [field("email"), field("phone")].filter(Boolean).join(" · ")).map(([k, v]) => [k, v, true]),
+    ...optional(t("Notes", "備註"), userNotes()).map(([k, v]) => [k, v, true]),
   ];
   let extra = [];
   if (nature() === "consultancy") {
     const state = consult();
     extra = [
       [t("Category", "類別"), state.category],
-      [t("Deliverables", "交付"), (state.deliverables || []).filter(Boolean).join(" · ")],
+      [t("Deliverables", "交付"), deliverablesHtml(state.deliverables), true],
       [t("Revisions", "修改"), state.revisionLimit],
       [t("Fee", "費用"), `${currency} ${money(state.fee)}`],
       [t("Cost", "成本"), `${currency} ${money(consultCost())}`],
-      [t("Payment", "付款"), paymentLine(state.fee)],
+      [t("Payment", "付款"), paymentHtml(state.fee, currency), true],
     ];
   } else {
     extra = [
       [t("Plates", "工作板"), plateRows().join(" · ")],
       [t("Total", "總額"), total ? `${currency} ${total}` : ""],
       [t("Profit", "利潤"), profit],
-      [t("Payment", "付款"), paymentLine()],
+      [t("Payment", "付款"), paymentHtml(total.replace(/[^\d.-]/g, ""), currency), true],
     ];
   }
   root.innerHTML = `<div class="preview-grid">${rows([...common, ...extra])}</div>`;

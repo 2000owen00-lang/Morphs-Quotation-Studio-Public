@@ -87,3 +87,13 @@
 #document .doc-colour{display:flex;align-items:center;gap:6px;font-size:11px;margin-top:5px}
 #document .doc-swatch{display:inline-block;width:24px;height:12px;border:1px solid #777;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 #document .doc-estimate{display:block;font-size:9px;line-height:1.45;white-space:pre-line;color:#666;margin-top:5px}
+#document .doc-deliverable-cell{display:flex;gap:6px;align-items:flex-start}
+#document .doc-deliverable-num{font-weight:700;flex:none;color:var(--blue)}
+#document .doc-rich-text{white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}
+#document .doc-rich-text strong{font-weight:700}
+#document .doc-rich-text em{font-style:italic}
+#document .doc-rich-text u{text-decoration:underline;text-underline-offset:2px}
+#document .doc-payment-plan{display:grid;gap:8px;margin-bottom:var(--space-5);font-size:var(--text-xs)}
+#document .doc-payment-heading{margin:0;color:var(--blue)}
+#document .doc-payment-row{padding:8px 10px;background:#f4f4f4;border-left:3px solid var(--blue)}
+#document .doc-payment-desc{margin-top:4px;color:var(--muted)}

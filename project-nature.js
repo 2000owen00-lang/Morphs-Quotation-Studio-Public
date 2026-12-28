@@ -1,8 +1,20 @@
 import { startWebsiteOpening, WORDMARK_SVG } from "./website-opening.js";
 import { mountNatureHeroGlow } from "./nature-choice-glow.js?v=preview-1";
 import { installDocumentGraphic } from "./document-graphic.js?v=consult-pdf-2";
-import { installConsultancyPdf } from "./consultancy-pdf.js?v=consult-pdf-3";
-import { installStudioPreview, renderPreviewPage, placeApproval, keepLanguage } from "./studio-preview.js?v=preview-4";
+import { installConsultancyPdf } from "./consultancy-pdf.js?v=consult-rich-2";
+import { installStudioPreview, renderPreviewPage, placeApproval, keepLanguage } from "./studio-preview.js?v=consult-rich-2";
+import {
+  richTextToHtml,
+  richTextToPlain,
+  hasRichText,
+  readRichEditor,
+  richToolbarMarkup,
+  applyRichCommand,
+  handleRichEditorKeydown,
+  handleRichEditorPaste,
+  syncRichToolbarStates,
+  wireRichToolbarFallback,
+} from "./rich-text.js?v=consult-rich-2";
 
 const PRINT_TABS = [
   ["database", "00", "nature"],
@@ -46,7 +58,9 @@ const copy = {
     cost: "Cost Estimation",
     category: "Service Category",
     deliverables: "Deliverable List",
+    deliverablePlaceholder: "Describe deliverable (Enter for new line, - then Tab to indent)",
     addDeliverable: "Add deliverable",
+    removeDeliverable: "Remove deliverable",
     revision: "Revision Limit",
     fee: "Consultancy fee",
     feeHint: "Approval is on the Preview page.",
@@ -56,26 +70,30 @@ const copy = {
     depositBalance: "Deposit + Balance",
     depositPercent: "Deposit percentage (%)",
     paymentSchedule: "Payment schedule",
-    scheduleHint: "Enter each progress payment as a percentage.",
+    scheduleHint: "Manually enter each stage percentage based on its work deliverables.",
     addSchedule: "Add progress payment",
     removeSchedule: "Remove progress payment",
     scheduleTotal: "Progress total",
+    remaining: "Remaining",
+    overBy: "Over by",
+    balanced: "100% allocated",
+    workDeliverables: "Work deliverables / milestone",
+    workDeliverablesPlaceholder: "e.g. Deposit upon confirmation, 1. Concept design…",
+    linkDeliverable: "Insert deliverable…",
     depositAmount: "Deposit",
     balanceAmount: "Balance",
     fullAmount: "Full payment",
     labourHours: "Labour (hours)",
     labourRate: "Labour rate per hour",
-    filament: "Filament use (g)",
     filamentCost: "Filament cost",
-    machineHours: "Machine time (hours)",
-    machineRate: "Machine cost per hour",
+    machineCost: "Machine cost",
+    packaging: "Packaging cost",
     other: "Other cost",
-    packaging: "Packaging / other inputs",
     estimateTotal: "Estimated cost",
     progress: "Progress Payment",
     printStudio: "3D PRINT QUOTATION STUDIO",
     consultStudio: "CONSULTANCY QUOTATION STUDIO",
-    progressHint: "Enter each progress payment as a percentage.",
+    progressHint: "Manually enter each stage percentage according to its work deliverables.",
     addProgress: "Add progress payment",
     removeProgress: "Remove progress payment",
     percent: "%",
@@ -103,7 +121,9 @@ const copy = {
     cost: "成本估算",
     category: "服務類別",
     deliverables: "交付清單",
+    deliverablePlaceholder: "輸入交付項目內容（Enter 換行，- 後按 Tab 縮排）",
     addDeliverable: "新增交付項目",
+    removeDeliverable: "移除交付項目",
     revision: "修改次數上限",
     fee: "顧問費用",
     feeHint: "審批在預覽頁進行。",
@@ -113,31 +133,54 @@ const copy = {
     depositBalance: "訂金及尾款",
     depositPercent: "訂金百分比 (%)",
     paymentSchedule: "付款時間表",
-    scheduleHint: "請以百分比輸入每期進度付款。",
+    scheduleHint: "請按相應的工作交付項目，手動輸入每期付款百分比。",
     addSchedule: "新增進度付款",
     removeSchedule: "移除進度付款",
     scheduleTotal: "進度合計",
+    remaining: "尚欠",
+    overBy: "超出",
+    balanced: "已分配 100%",
+    workDeliverables: "工作交付項目／付款階段說明",
+    workDeliverablesPlaceholder: "例如：確認後訂金、1. 概念設計…",
+    linkDeliverable: "插入交付項目…",
     depositAmount: "訂金",
     balanceAmount: "尾款",
     fullAmount: "全額付款",
     labourHours: "人工（小時）",
     labourRate: "每小時人工費",
-    filament: "線材用量（克）",
     filamentCost: "線材成本",
-    machineHours: "機器時間（小時）",
-    machineRate: "每小時機器成本",
+    machineCost: "機器成本",
+    packaging: "包裝成本",
     other: "其他成本",
-    packaging: "包裝／其他輸入",
     estimateTotal: "估算成本",
     progress: "進度付款",
     printStudio: "3D 列印報價工作室",
     consultStudio: "顧問服務報價工作室",
-    progressHint: "請以百分比輸入每期進度付款。",
+    progressHint: "請按相應的工作交付項目，手動輸入每期付款百分比。",
     addProgress: "新增進度付款",
     removeProgress: "移除進度付款",
     percent: "%",
   },
 };
+
+function makeProgressItem(percent = "", description = "") {
+  return { percent: String(percent ?? ""), description: String(description ?? "") };
+}
+
+function normalizeProgressList(items, legacyPercents) {
+  if (Array.isArray(items) && items.length) {
+    return items.map((entry) => {
+      if (entry && typeof entry === "object") {
+        return makeProgressItem(entry.percent ?? "", entry.description ?? "");
+      }
+      return makeProgressItem(entry, "");
+    });
+  }
+  if (Array.isArray(legacyPercents) && legacyPercents.length) {
+    return legacyPercents.map((p) => makeProgressItem(p, ""));
+  }
+  return [makeProgressItem("50", "")];
+}
 
 const state = {
   pending: "",
@@ -152,15 +195,15 @@ const state = {
     depositPercent: "50",
     labourHours: "",
     labourRate: "",
-    filament: "",
     filamentCost: "",
-    machineHours: "",
-    machineRate: "",
-    other: "",
+    machineCost: "",
     packaging: "",
+    other: "",
   },
-  progress: ["50"],
+  progress: [makeProgressItem("50", "")],
 };
+
+let lastActiveRichEditor = null;
 
 function lang() {
   return document.querySelector("#language")?.textContent === "English" ? "zh" : "en";
@@ -180,6 +223,21 @@ function paintShader() {
   mountNatureHeroGlow(state.pending || state.confirmed || "print");
 }
 
+function activeCurrency() {
+  return document.querySelector('[data-key="currency"]')?.value?.trim()
+    || document.querySelector("#currency-label")?.textContent?.trim()
+    || "HKD";
+}
+
+function printTotalValue() {
+  const raw = document.querySelector("#grand")?.textContent?.replace(/[^\d.-]/g, "") || "0";
+  return num(raw);
+}
+
+function currentPaymentBaseTotal(isConsult) {
+  return isConsult ? num(state.consult.fee) : printTotalValue();
+}
+
 function applyNatureUi() {
   const nature = state.confirmed === "consultancy" ? "consultancy" : state.confirmed === "print" ? "print" : "";
   if (nature) document.documentElement.dataset.projectNature = nature;
@@ -190,6 +248,7 @@ function applyNatureUi() {
   if (label) label.textContent = nature === "consultancy" ? t("consultStudio") : t("printStudio");
   paintConsultEstimate();
 }
+
 function paintConsultEstimate() {
   if (state.confirmed !== "consultancy") return;
   const fee = num(state.consult.fee);
@@ -205,9 +264,9 @@ function paintConsultEstimate() {
   const rows = [
     [t("labourHours"), `${num(state.consult.labourHours)} × ${num(state.consult.labourRate).toFixed(2)}`, (num(state.consult.labourHours) * num(state.consult.labourRate)).toFixed(2)],
     [t("filamentCost"), "", num(state.consult.filamentCost).toFixed(2)],
-    [t("machineHours"), `${num(state.consult.machineHours)} × ${num(state.consult.machineRate).toFixed(2)}`, (num(state.consult.machineHours) * num(state.consult.machineRate)).toFixed(2)],
-    [t("other"), "", num(state.consult.other).toFixed(2)],
+    [t("machineCost"), "", num(state.consult.machineCost).toFixed(2)],
     [t("packaging"), "", num(state.consult.packaging).toFixed(2)],
+    [t("other"), "", num(state.consult.other).toFixed(2)],
     [t("estimateTotal"), "", cost.toFixed(2)],
   ];
   const html = rows.map(([label, note, value]) => `<div class="cost-row"><span>${label}${note ? ` · ${note}` : ""}</span><strong>${value}</strong></div>`).join("");
@@ -217,7 +276,7 @@ function paintConsultEstimate() {
   if (margin && margin.textContent !== marginText) margin.textContent = marginText;
   const badge = document.querySelector("#approval-badge");
   if (badge) {
-    const currency = document.querySelector("#currency-label")?.textContent?.trim() || "HKD";
+    const currency = activeCurrency();
     const required = currency !== "HKD" || Math.round(fee * 100) > 200000 ? 2 : 1;
     const count = document.querySelectorAll('#approval-box [data-approver][aria-pressed="true"]').length;
     const complete = count >= required;
@@ -236,6 +295,7 @@ function paintConsultEstimate() {
     if (badge.innerHTML !== badgeHtml) badge.innerHTML = badgeHtml;
   }
 }
+
 function restorePrintEstimate() {
   const input = document.querySelector("#plate-list input, #pricing-fields input, #client-fields input");
   input?.dispatchEvent(new Event("input", { bubbles: true }));
@@ -291,10 +351,42 @@ function renderNature() {
 }
 
 function field(id, label, value, type = "text") {
-  return `<label>${label}<input id="${id}" type="${type}" value="${escapeAttr(value)}"></label>`;
+  return `<label>${label}<input id="${id}" type="${type}" value="${escapeAttr(value)}"${type === "number" ? ' min="0" step="any"' : ""}></label>`;
 }
 function escapeAttr(value) {
   return String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+}
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+}
+
+function formatTotalStatus() {
+  const sum = state.progress.reduce((acc, item) => acc + num(item.percent), 0);
+  const rounded = Math.round(sum * 10) / 10;
+  const diff = Math.round((100 - rounded) * 10) / 10;
+  const label = `${t("scheduleTotal")}: ${String(rounded).replace(/\.0$/, "")}%`;
+  if (Math.abs(diff) < 0.001) {
+    return { cls: "is-complete", text: `${label} · ${t("balanced")}` };
+  }
+  if (diff > 0) {
+    return { cls: "is-warn", text: `${label} · ${t("remaining")}: ${String(diff).replace(/\.0$/, "")}%` };
+  }
+  return { cls: "is-warn", text: `${label} · ${t("overBy")}: ${String(Math.abs(diff)).replace(/\.0$/, "")}%` };
+}
+
+function deliverableQuickSelect(rowIndex, isConsult) {
+  if (!isConsult) return "";
+  const filled = state.consult.deliverables
+    .map((item, idx) => ({ idx, plain: richTextToPlain(item).split("\n")[0].trim() }))
+    .filter((entry) => entry.plain);
+  if (!filled.length) return "";
+  const options = filled
+    .map(({ idx, plain }) => {
+      const short = plain.length > 48 ? `${plain.slice(0, 48)}…` : plain;
+      return `<option value="${idx}">${idx + 1}. ${escapeHtml(short)}</option>`;
+    })
+    .join("");
+  return `<select class="progress-link-select" data-insert-deliverable="${rowIndex}" aria-label="${t("linkDeliverable")}"><option value="">${t("linkDeliverable")}</option>${options}</select>`;
 }
 
 function renderConsult() {
@@ -305,10 +397,16 @@ function renderConsult() {
     scope.innerHTML = `<div class="section-top"><div><h2>${t("scope")}</h2></div></div>
       <div class="form-grid">${field("consult-category", t("category"), state.consult.category)}</div>
       <h3>${t("deliverables")}</h3>
-      <div class="consult-list" id="deliverable-list">${state.consult.deliverables.map((item, index) => `
-        <div class="consult-row"><input data-deliverable="${index}" value="${escapeAttr(item)}" aria-label="${t("deliverables")} ${index + 1}"><button type="button" data-remove-deliverable="${index}">−</button></div>`).join("")}</div>
+      ${richToolbarMarkup("scope-rich-toolbar", lang())}
+      <ol class="consult-list" id="deliverable-list">${state.consult.deliverables.map((item, index) => `
+        <li class="consult-row">
+          <span class="deliverable-num" aria-hidden="true">${index + 1}.</span>
+          <div class="rich-input" contenteditable="true" role="textbox" aria-multiline="true" data-deliverable="${index}" aria-label="${t("deliverables")} ${index + 1}" data-placeholder="${escapeAttr(t("deliverablePlaceholder"))}">${richTextToHtml(item)}</div>
+          <button type="button" class="consult-remove" data-remove-deliverable="${index}" aria-label="${t("removeDeliverable")} ${index + 1}" title="${t("removeDeliverable")}">−</button>
+        </li>`).join("")}</ol>
       <button type="button" id="add-deliverable">${t("addDeliverable")}</button>
-      <div class="form-grid">${field("consult-revision", t("revision"), state.consult.revisionLimit, "number")}</div>`;
+      <div class="form-grid consult-revision-grid">${field("consult-revision", t("revision"), state.consult.revisionLimit, "number")}</div>`;
+    wireRichToolbarFallback(scope);
   }
   if (fees) {
     const method = state.consult.paymentMethod;
@@ -322,21 +420,20 @@ function renderConsult() {
           <label>${t("paymentMethod")}<select id="consult-payment-method"><option value="full"${method === "full" ? " selected" : ""}>F/P · ${t("fullPayment")}</option><option value="deposit"${deposit ? " selected" : ""}>D/P + B/P · ${t("depositBalance")}</option><option value="progress"${progress ? " selected" : ""}>P/P · ${t("progress")}</option></select></label>
           <label ${deposit ? "" : "hidden"}>${t("depositPercent")}<input id="consult-deposit-percent" type="number" min="0" max="100" step="0.1" value="${escapeAttr(state.consult.depositPercent)}" ${deposit ? "" : "disabled"}></label>
         </div>
-        <p class="fee-pay-result" id="consult-payment-result">${paymentSummary()}</p>
-        ${progress ? progressMarkup("fee-progress", "data-fee-progress", "data-remove-fee-progress") : ""}
+        <div class="fee-pay-result" id="consult-payment-result">${paymentSummaryHtml()}</div>
+        ${progress ? progressMarkup("fee-progress", "data-fee-progress", "data-remove-fee-progress", true) : ""}
       </fieldset>`;
+    wireRichToolbarFallback(fees);
   }
   if (cost) {
     cost.innerHTML = `<div class="section-top"><div><h2>${t("cost")}</h2></div></div>
       <div class="form-grid">
         ${field("consult-labour-hours", t("labourHours"), state.consult.labourHours, "number")}
         ${field("consult-labour-rate", t("labourRate"), state.consult.labourRate, "number")}
-        ${field("consult-filament", t("filament"), state.consult.filament, "number")}
         ${field("consult-filament-cost", t("filamentCost"), state.consult.filamentCost, "number")}
-        ${field("consult-machine-hours", t("machineHours"), state.consult.machineHours, "number")}
-        ${field("consult-machine-rate", t("machineRate"), state.consult.machineRate, "number")}
-        ${field("consult-other", t("other"), state.consult.other, "number")}
+        ${field("consult-machine-cost", t("machineCost"), state.consult.machineCost, "number")}
         ${field("consult-packaging", t("packaging"), state.consult.packaging, "number")}
+        ${field("consult-other", t("other"), state.consult.other, "number")}
       </div>
       <p class="cost-sum">${t("estimateTotal")}: <span id="consult-cost-total">${consultTotal()}</span></p>`;
   }
@@ -348,25 +445,28 @@ function num(value) {
 }
 function consultTotal() {
   const c = state.consult;
-  const total = num(c.labourHours) * num(c.labourRate) + num(c.filamentCost) + num(c.machineHours) * num(c.machineRate) + num(c.other) + num(c.packaging);
+  const total = num(c.labourHours) * num(c.labourRate) + num(c.filamentCost) + num(c.machineCost) + num(c.packaging) + num(c.other);
   return total.toFixed(2);
 }
 function money(value) {
   return num(value).toFixed(2);
 }
-function paymentSummary() {
+function paymentSummaryHtml() {
   const fee = num(state.consult.fee);
+  const currency = activeCurrency();
   if (state.consult.paymentMethod === "progress") {
-    return state.progress.map((value, index) => `${t("progress")} ${index + 1} ${num(value)}%: ${money(Math.round(fee * num(value)) / 100)}`).join(" · ");
+    return `<div class="progress-summary-list">${state.progress.map((item, index) => {
+      const pct = num(item.percent);
+      const amt = money(Math.round(fee * pct) / 100);
+      const desc = hasRichText(item.description) ? `<div class="progress-summary-desc">${richTextToHtml(item.description)}</div>` : "";
+      return `<div class="progress-summary-item"><strong>${t("progress")} ${index + 1} · ${pct}%: ${currency} ${amt}</strong>${desc}</div>`;
+    }).join("")}</div>`;
   }
-  if (state.consult.paymentMethod !== "deposit") return `${t("fullAmount")} · 100%: ${money(fee)}`;
+  if (state.consult.paymentMethod !== "deposit") return `${t("fullAmount")} · 100%: ${currency} ${money(fee)}`;
   const percent = Math.min(100, Math.max(0, num(state.consult.depositPercent)));
   const deposit = Math.round(fee * percent) / 100;
   const balance = Math.round((fee - deposit) * 100) / 100;
-  return `${t("depositAmount")} ${percent}%: ${money(deposit)} · ${t("balanceAmount")} ${100 - percent}%: ${money(balance)}`;
-}
-function scheduleTotal() {
-  return state.progress.reduce((sum, value) => sum + num(value), 0).toFixed(1).replace(/\.0$/, "");
+  return `${t("depositAmount")} ${percent}%: ${currency} ${money(deposit)} · ${t("balanceAmount")} ${100 - percent}%: ${currency} ${money(balance)}`;
 }
 
 function ensureConsultPanels() {
@@ -469,15 +569,62 @@ function confirmNature() {
   } else go("client");
 }
 
-function progressMarkup(prefix, valueAttr = "data-progress", removeAttr = "data-remove-progress") {
+function progressMarkup(prefix, valueAttr = "data-progress", removeAttr = "data-remove-progress", isConsult = false) {
+  const descAttr = isConsult ? "data-fee-progress-desc" : "data-progress-desc";
+  const baseTotal = currentPaymentBaseTotal(isConsult);
+  const currency = activeCurrency();
+  const totalState = formatTotalStatus();
   return `<div class="progress-box" id="${prefix}">
     <p class="hint">${t("progressHint")}</p>
+    ${richToolbarMarkup(`${prefix}-toolbar`, lang())}
     <div class="progress-rows" id="${prefix}-rows">
-      ${state.progress.map((value, index) => `<div class="progress-row"><label>${t("progress")} ${index + 1}<span class="progress-input"><input ${valueAttr}="${index}" type="number" min="0" max="100" step="0.1" value="${escapeAttr(value)}"><span>${t("percent")}</span></span></label><button type="button" ${removeAttr}="${index}" aria-label="${t("removeProgress")}">−</button></div>`).join("")}
+      ${state.progress.map((item, index) => {
+        const pct = num(item.percent);
+        const amt = money(Math.round(baseTotal * pct) / 100);
+        return `<div class="progress-card" data-progress-card="${index}">
+          <div class="progress-row">
+            <label>${t("progress")} ${index + 1}
+              <span class="progress-input">
+                <input ${valueAttr}="${index}" type="number" min="0" max="100" step="0.1" value="${escapeAttr(item.percent)}" aria-label="${t("progress")} ${index + 1} ${t("percent")}">
+                <span>${t("percent")}</span>
+                <span class="progress-amount" data-progress-amount="${index}">${escapeHtml(currency)} ${amt}</span>
+              </span>
+            </label>
+            <button type="button" class="consult-remove" ${removeAttr}="${index}" aria-label="${t("removeProgress")} ${index + 1}" title="${t("removeProgress")}">−</button>
+          </div>
+          <div class="progress-desc-wrap">
+            <div class="progress-desc-head">
+              <span class="progress-desc-label">${t("workDeliverables")}</span>
+              ${deliverableQuickSelect(index, isConsult)}
+            </div>
+            <div class="rich-input rich-input-progress" contenteditable="true" role="textbox" aria-multiline="true" ${descAttr}="${index}" aria-label="${t("progress")} ${index + 1} ${t("workDeliverables")}" data-placeholder="${escapeAttr(t("workDeliverablesPlaceholder"))}">${richTextToHtml(item.description)}</div>
+          </div>
+        </div>`;
+      }).join("")}
     </div>
     <button type="button" class="progress-add">${t("addProgress")}</button>
-    <p class="hint progress-total">${t("scheduleTotal")}: ${scheduleTotal()}%</p>
+    <p class="hint progress-total ${totalState.cls}">${totalState.text}</p>
   </div>`;
+}
+
+function updateProgressDerivedUi() {
+  const isConsult = state.confirmed === "consultancy";
+  const baseTotal = currentPaymentBaseTotal(isConsult);
+  const currency = activeCurrency();
+  const totalState = formatTotalStatus();
+
+  document.querySelectorAll("[data-progress-amount]").forEach((el) => {
+    const idx = Number(el.dataset.progressAmount);
+    const pct = num(state.progress[idx]?.percent);
+    el.textContent = `${currency} ${money(Math.round(baseTotal * pct) / 100)}`;
+  });
+  document.querySelectorAll(".progress-total").forEach((el) => {
+    el.textContent = totalState.text;
+    el.classList.toggle("is-complete", totalState.cls === "is-complete");
+    el.classList.toggle("is-warn", totalState.cls === "is-warn");
+  });
+  const pay = document.querySelector("#consult-payment-result");
+  if (pay) pay.innerHTML = paymentSummaryHtml();
 }
 
 function printMethod() {
@@ -493,9 +640,10 @@ function mountProgress() {
 }
 
 function syncStudioProgress() {
-  window.MorphsPaymentProgress = () => state.progress.map(Number);
+  window.MorphsPaymentProgress = () => state.progress.map((item) => num(item.percent));
+  window.MorphsPaymentItems = () => state.progress.map((item) => ({ percent: num(item.percent), description: item.description || "" }));
   window.MorphsConsultState = () => ({ ...state.consult, deliverables: [...state.consult.deliverables] });
-  window.MorphsApplyPaymentPlan?.({ percents: state.progress.map(Number) });
+  window.MorphsApplyPaymentPlan?.({ percents: state.progress.map((item) => num(item.percent)) });
 }
 
 function paintProgress() {
@@ -505,8 +653,9 @@ function paintProgress() {
     plan.toggleAttribute("hidden", state.confirmed === "consultancy");
     const existing = plan.querySelector("#print-progress");
     if (state.confirmed !== "consultancy" && printMethod() === "progress") {
-      if (!existing) plan.insertAdjacentHTML("beforeend", progressMarkup("print-progress"));
-      else existing.outerHTML = progressMarkup("print-progress");
+      if (!existing) plan.insertAdjacentHTML("beforeend", progressMarkup("print-progress", "data-progress", "data-remove-progress", false));
+      else existing.outerHTML = progressMarkup("print-progress", "data-progress", "data-remove-progress", false);
+      wireRichToolbarFallback(plan);
     } else {
       existing?.remove();
     }
@@ -514,9 +663,11 @@ function paintProgress() {
   const consultPlan = document.querySelector("#consult-payment-plan");
   if (consultPlan && state.consult.paymentMethod === "progress") {
     const existing = consultPlan.querySelector("#fee-progress");
-    if (!existing) consultPlan.insertAdjacentHTML("beforeend", progressMarkup("fee-progress", "data-fee-progress", "data-remove-fee-progress"));
+    if (!existing) consultPlan.insertAdjacentHTML("beforeend", progressMarkup("fee-progress", "data-fee-progress", "data-remove-fee-progress", true));
+    wireRichToolbarFallback(consultPlan);
   }
-  window.MorphsPaymentProgress = () => state.progress.map(Number);
+  window.MorphsPaymentProgress = () => state.progress.map((item) => num(item.percent));
+  window.MorphsPaymentItems = () => state.progress.map((item) => ({ percent: num(item.percent), description: item.description || "" }));
   window.MorphsConsultState = () => ({ ...state.consult, deliverables: [...state.consult.deliverables] });
 }
 
@@ -528,19 +679,25 @@ function readConsultInputs() {
     "consult-deposit-percent": "depositPercent",
     "consult-labour-hours": "labourHours",
     "consult-labour-rate": "labourRate",
-    "consult-filament": "filament",
     "consult-filament-cost": "filamentCost",
-    "consult-machine-hours": "machineHours",
-    "consult-machine-rate": "machineRate",
-    "consult-other": "other",
+    "consult-machine-cost": "machineCost",
     "consult-packaging": "packaging",
+    "consult-other": "other",
   };
   for (const [id, key] of Object.entries(map)) {
     const input = document.getElementById(id);
     if (input) state.consult[key] = input.value;
   }
-  document.querySelectorAll("[data-deliverable]").forEach((input) => {
-    state.consult.deliverables[Number(input.dataset.deliverable)] = input.value;
+  document.querySelectorAll("[data-deliverable]").forEach((el) => {
+    state.consult.deliverables[Number(el.dataset.deliverable)] = readRichEditor(el);
+  });
+  document.querySelectorAll("[data-fee-progress-desc]").forEach((el) => {
+    const idx = Number(el.dataset.feeProgressDesc);
+    if (state.progress[idx]) state.progress[idx].description = readRichEditor(el);
+  });
+  document.querySelectorAll("[data-progress-desc]").forEach((el) => {
+    const idx = Number(el.dataset.progressDesc);
+    if (state.progress[idx]) state.progress[idx].description = readRichEditor(el);
   });
   const method = document.querySelector("#consult-payment-method");
   if (method) state.consult.paymentMethod = ["deposit", "progress"].includes(method.value) ? method.value : "full";
@@ -549,14 +706,13 @@ function readConsultInputs() {
     depositInput.disabled = state.consult.paymentMethod !== "deposit";
     depositInput.closest("label")?.toggleAttribute("hidden", state.consult.paymentMethod !== "deposit");
   }
-  const pay = document.querySelector("#consult-payment-result");
-  if (pay) pay.textContent = paymentSummary();
-  document.querySelectorAll(".progress-total").forEach((el) => {
-    el.textContent = `${t("scheduleTotal")}: ${scheduleTotal()}%`;
-  });
+  updateProgressDerivedUi();
   const total = document.querySelector("#consult-cost-total");
   if (total) total.textContent = consultTotal();
   paintConsultEstimate();
+  window.MorphsPaymentProgress = () => state.progress.map((item) => num(item.percent));
+  window.MorphsPaymentItems = () => state.progress.map((item) => ({ percent: num(item.percent), description: item.description || "" }));
+  window.MorphsConsultState = () => ({ ...state.consult, deliverables: [...state.consult.deliverables] });
 }
 
 function wrapLibrary() {
@@ -567,10 +723,15 @@ function wrapLibrary() {
   library.save = async (input) => {
     try {
       const data = JSON.parse(input.text);
+      const percents = state.progress.map((item) => num(item.percent));
       data.projectNature = state.confirmed;
       data.consultancy = state.consult;
-      data.progressPayment = { on: state.confirmed === "consultancy" ? state.consult.paymentMethod === "progress" : printMethod() === "progress", percents: state.progress.map(Number) };
-      data.progressPercents = state.progress.map(Number);
+      data.progressPayment = {
+        on: state.confirmed === "consultancy" ? state.consult.paymentMethod === "progress" : printMethod() === "progress",
+        percents,
+        items: state.progress.map((item) => ({ percent: num(item.percent), description: item.description || "" })),
+      };
+      data.progressPercents = percents;
       input = { ...input, text: JSON.stringify(data, null, 2) };
     } catch {
       /* keep the original studio file if it is not JSON */
@@ -597,15 +758,27 @@ function hydrate(text) {
       applyNatureUi();
     }
     if (data.consultancy && typeof data.consultancy === "object") {
-      state.consult = { ...state.consult, ...data.consultancy };
+      const legacy = data.consultancy;
+      const migratedMachineCost = legacy.machineCost != null && legacy.machineCost !== ""
+        ? legacy.machineCost
+        : (legacy.machineHours || legacy.machineRate
+          ? (num(legacy.machineHours) * num(legacy.machineRate)).toFixed(2)
+          : "");
+      state.consult = {
+        ...state.consult,
+        ...legacy,
+        machineCost: migratedMachineCost,
+      };
+      if (!Array.isArray(state.consult.deliverables) || !state.consult.deliverables.length) {
+        state.consult.deliverables = [""];
+      }
       if (!["full", "deposit", "progress"].includes(state.consult.paymentMethod)) state.consult.paymentMethod = "full";
       if (state.consult.depositPercent == null || state.consult.depositPercent === "") state.consult.depositPercent = "50";
     }
-    const percents = data.progressPayment?.percents || data.progressPercents;
-    if (Array.isArray(percents) && percents.length) state.progress = percents.map(String);
+    state.progress = normalizeProgressList(data.progressPayment?.items, data.progressPayment?.percents || data.progressPercents);
     if (data.progressPayment?.on === true || data.paymentMethod === "progress") {
       if (state.confirmed === "consultancy" || data.projectNature === "consultancy") state.consult.paymentMethod = "progress";
-      window.MorphsApplyPaymentPlan?.({ method: "progress", percents: state.progress.map(Number) });
+      window.MorphsApplyPaymentPlan?.({ method: "progress", percents: state.progress.map((item) => num(item.percent)) });
     }
     state.extraDirty = false;
     renderConsult();
@@ -617,7 +790,72 @@ function hydrate(text) {
 }
 
 function bind() {
+  document.addEventListener("focusin", (event) => {
+    const editor = event.target.closest?.(".rich-input");
+    if (editor) {
+      lastActiveRichEditor = editor;
+      syncRichToolbarStates(editor);
+    }
+  });
+
+  document.addEventListener("selectionchange", () => {
+    const active = document.activeElement?.closest?.(".rich-input");
+    if (active) {
+      lastActiveRichEditor = active;
+      syncRichToolbarStates(active);
+    }
+  });
+
+  document.addEventListener("mousedown", (event) => {
+    const btn = event.target.closest?.("[data-rich-cmd]");
+    if (btn) {
+      // Keep focus and text selection inside the active rich-text editor.
+      event.preventDefault();
+    }
+  }, true);
+
+  document.addEventListener("keydown", (event) => {
+    const editor = event.target.closest?.(".rich-input");
+    if (!editor) return;
+    handleRichEditorKeydown(event, editor, () => {
+      markDirty();
+      readConsultInputs();
+      syncStudioProgress();
+      syncRichToolbarStates(editor);
+    });
+  });
+
+  document.addEventListener("paste", (event) => {
+    const editor = event.target.closest?.(".rich-input");
+    if (!editor) return;
+    handleRichEditorPaste(event, editor, () => {
+      markDirty();
+      readConsultInputs();
+      syncStudioProgress();
+      syncRichToolbarStates(editor);
+    });
+  });
+
   document.addEventListener("click", (event) => {
+    const richBtn = event.target.closest?.("[data-rich-cmd]");
+    if (richBtn) {
+      event.preventDefault();
+      const cmd = richBtn.dataset.richCmd;
+      const scopeRoot = richBtn.closest("#scope, #fees, #print-progress");
+      const targetEditor = (lastActiveRichEditor && scopeRoot?.contains(lastActiveRichEditor))
+        ? lastActiveRichEditor
+        : scopeRoot?.querySelector(".rich-input");
+      if (!targetEditor) return;
+      lastActiveRichEditor = targetEditor;
+      applyRichCommand(cmd, targetEditor, () => {
+        markDirty();
+        readConsultInputs();
+        syncStudioProgress();
+        syncRichToolbarStates(targetEditor);
+      });
+      return;
+    }
+
     const nature = event.target.closest(".nature-choice[data-nature]");
     if (nature) {
       state.pending = nature.dataset.nature;
@@ -632,6 +870,8 @@ function bind() {
       state.consult.deliverables.push("");
       markDirty();
       renderConsult();
+      const next = document.querySelector(`[data-deliverable="${state.consult.deliverables.length - 1}"]`);
+      next?.focus();
       return;
     }
     const removeDeliverable = event.target.closest("[data-remove-deliverable]");
@@ -644,28 +884,35 @@ function bind() {
       return;
     }
     if (event.target.closest("#progress-add, .progress-add")) {
-      state.progress.push("");
+      state.progress.push(makeProgressItem("", ""));
       markDirty();
       paintProgress();
       renderConsult();
+      const isConsult = state.confirmed === "consultancy";
+      const lastInput = document.querySelector(
+        `[${isConsult ? "data-fee-progress" : "data-progress"}="${state.progress.length - 1}"]`,
+      );
+      lastInput?.focus();
       return;
     }
     const removeFeeProgress = event.target.closest("[data-remove-fee-progress]");
     if (removeFeeProgress) {
       state.progress.splice(Number(removeFeeProgress.dataset.removeFeeProgress), 1);
-      if (!state.progress.length) state.progress.push("");
+      if (!state.progress.length) state.progress.push(makeProgressItem("", ""));
       markDirty();
       paintProgress();
       renderConsult();
+      syncStudioProgress();
       return;
     }
     const removeProgress = event.target.closest("[data-remove-progress]");
     if (removeProgress) {
       state.progress.splice(Number(removeProgress.dataset.removeProgress), 1);
-      if (!state.progress.length) state.progress.push("");
+      if (!state.progress.length) state.progress.push(makeProgressItem("", ""));
       markDirty();
       paintProgress();
       renderConsult();
+      syncStudioProgress();
       return;
     }
     const tab = event.target.closest(".tab");
@@ -679,6 +926,11 @@ function bind() {
       if (["scope", "fees", "cost", "preview"].includes(tab.dataset.tab)) {
         event.preventDefault();
         event.stopImmediatePropagation();
+        if (tab.dataset.tab === "fees") {
+          // Refresh quick-insert deliverable dropdowns when opening Fees.
+          readConsultInputs();
+          renderConsult();
+        }
         showPanel(tab.dataset.tab);
         requestAnimationFrame(() => {
           showPanel(tab.dataset.tab);
@@ -695,22 +947,26 @@ function bind() {
 
   document.addEventListener("input", (event) => {
     if (event.target.dataset.progress != null) {
-      state.progress[Number(event.target.dataset.progress)] = event.target.value;
+      const idx = Number(event.target.dataset.progress);
+      if (state.progress[idx]) state.progress[idx].percent = event.target.value;
       markDirty();
-      document.querySelectorAll(".progress-total").forEach((el) => {
-        el.textContent = `${t("scheduleTotal")}: ${scheduleTotal()}%`;
-      });
+      updateProgressDerivedUi();
       syncStudioProgress();
       return;
     }
     if (event.target.dataset.feeProgress != null) {
-      state.progress[Number(event.target.dataset.feeProgress)] = event.target.value;
+      const idx = Number(event.target.dataset.feeProgress);
+      if (state.progress[idx]) state.progress[idx].percent = event.target.value;
       markDirty();
-      document.querySelectorAll(".progress-total").forEach((el) => {
-        el.textContent = `${t("scheduleTotal")}: ${scheduleTotal()}%`;
-      });
-      const pay = document.querySelector("#consult-payment-result");
-      if (pay) pay.textContent = paymentSummary();
+      updateProgressDerivedUi();
+      syncStudioProgress();
+      return;
+    }
+    if (event.target.dataset.progressDesc != null || event.target.dataset.feeProgressDesc != null) {
+      const idx = Number(event.target.dataset.feeProgressDesc ?? event.target.dataset.progressDesc);
+      if (state.progress[idx]) state.progress[idx].description = readRichEditor(event.target);
+      markDirty();
+      updateProgressDerivedUi();
       syncStudioProgress();
       return;
     }
@@ -720,7 +976,29 @@ function bind() {
     }
   });
 
+  document.addEventListener("keyup", (event) => {
+    const editor = event.target.closest?.(".rich-input");
+    if (editor) syncRichToolbarStates(editor);
+  });
+
   document.addEventListener("change", (event) => {
+    if (event.target.dataset.insertDeliverable != null) {
+      const rowIdx = Number(event.target.dataset.insertDeliverable);
+      const delIdx = Number(event.target.value);
+      if (event.target.value !== "" && Number.isInteger(delIdx) && state.consult.deliverables[delIdx] != null) {
+        const refText = `${delIdx + 1}. ${state.consult.deliverables[delIdx]}`;
+        const existing = state.progress[rowIdx]?.description || "";
+        const nextDesc = existing ? `${existing}\n${refText}` : refText;
+        state.progress[rowIdx].description = nextDesc;
+        const editor = document.querySelector(`[data-fee-progress-desc="${rowIdx}"]`);
+        if (editor) editor.innerHTML = richTextToHtml(nextDesc);
+        event.target.value = "";
+        markDirty();
+        updateProgressDerivedUi();
+        syncStudioProgress();
+      }
+      return;
+    }
     if (event.target.id === "consult-payment-method") {
       readConsultInputs();
       markDirty();
@@ -728,6 +1006,9 @@ function bind() {
     }
     if (event.target.id === "payment-method") {
       paintProgress();
+    }
+    if (event.target.dataset?.key === "currency") {
+      updateProgressDerivedUi();
     }
   });
   document.addEventListener("morphs-payment-plan", () => paintProgress());
@@ -762,7 +1043,10 @@ function watchStudio() {
   observer.observe(document.querySelector(".side-nav") || document.body, { childList: true, subtree: true });
   const estimate = document.querySelector(".estimate-pane");
   if (estimate) {
-    new MutationObserver(() => paintConsultEstimate()).observe(estimate, { childList: true, subtree: true, characterData: true });
+    new MutationObserver(() => {
+      paintConsultEstimate();
+      if (state.confirmed === "print") updateProgressDerivedUi();
+    }).observe(estimate, { childList: true, subtree: true, characterData: true });
   }
 }
 

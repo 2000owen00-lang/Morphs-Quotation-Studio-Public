@@ -1,7 +1,9 @@
 import { applyDocumentGraphic } from "./document-graphic.js?v=payment-plan-5";
+import { richTextToHtml, richTextToLines, hasRichText } from "./rich-text.js?v=consult-rich-2";
 
 const PAGE = [595.28, 841.89];
 const MARGIN = 46;
+const ITALIC_SLANT = 0.21255656; // tan(12°) for clean oblique italic rendering
 
 function lang() {
   return document.querySelector("#language")?.textContent === "English" ? "zh" : "en";
@@ -28,51 +30,78 @@ function num(value) {
 function consultState() {
   return window.MorphsConsultState?.() || {};
 }
-function progressPercents() {
-  return (window.MorphsPaymentProgress?.() || []).map(Number).filter((n) => Number.isFinite(n));
+function progressItems() {
+  if (typeof window.MorphsPaymentItems === "function") {
+    return window.MorphsPaymentItems();
+  }
+  return (window.MorphsPaymentProgress?.() || []).map((n) => ({ percent: Number(n), description: "" }));
 }
-function paymentText(total, currency) {
+function paymentPlanData(total, currency) {
   const state = consultState();
   const method = state.paymentMethod || "full";
   if (method === "deposit") {
     const percent = Math.min(100, Math.max(0, num(state.depositPercent)));
     const deposit = Math.round(total * percent) / 100;
     const balance = Math.round((total - deposit) * 100) / 100;
-    return t(
-      `D/P + B/P - Deposit + Balance\nDeposit ${percent}%: ${money(deposit, currency)}\nBalance ${100 - percent}%: ${money(balance, currency)}`,
-      `D/P + B/P — 訂金及尾款\n訂金 ${percent}%：${money(deposit, currency)}\n尾款 ${100 - percent}%：${money(balance, currency)}`,
-    );
+    return {
+      method,
+      heading: t("D/P + B/P — Deposit + Balance", "D/P + B/P — 訂金及尾款"),
+      rows: [
+        { label: t(`Deposit ${percent}%: ${money(deposit, currency)}`, `訂金 ${percent}%：${money(deposit, currency)}`), description: "" },
+        { label: t(`Balance ${100 - percent}%: ${money(balance, currency)}`, `尾款 ${100 - percent}%：${money(balance, currency)}`), description: "" },
+      ],
+    };
   }
   if (method === "progress") {
-    const rows = progressPercents();
-    return t(
-      `P/P - Progress Payment\n${rows.map((percent, index) => `Progress ${index + 1} ${percent}%: ${money(Math.round(total * percent) / 100, currency)}`).join("\n")}`,
-      `P/P — 進度付款\n${rows.map((percent, index) => `進度 ${index + 1} ${percent}%：${money(Math.round(total * percent) / 100, currency)}`).join("\n")}`,
-    );
+    const items = progressItems();
+    return {
+      method,
+      heading: t("P/P — Progress Payment", "P/P — 進度付款"),
+      rows: items.map((item, index) => {
+        const percent = num(item.percent);
+        const amount = money(Math.round(total * percent) / 100, currency);
+        return {
+          label: t(`Progress ${index + 1} (${percent}%): ${amount}`, `進度 ${index + 1}（${percent}%）：${amount}`),
+          description: item.description || "",
+        };
+      }),
+    };
   }
-  return t(`F/P - Full Payment · 100%: ${money(total, currency)}`, `F/P - 全額付款 · 100%：${money(total, currency)}`);
+  return {
+    method: "full",
+    heading: t(`F/P — Full Payment · 100%: ${money(total, currency)}`, `F/P — 全額付款 · 100%：${money(total, currency)}`),
+    rows: [],
+  };
+}
+function paymentHtml(plan) {
+  if (!plan.rows.length) return `<p class="doc-project">${escapeHtml(plan.heading)}</p>`;
+  return `<div class="doc-payment-plan"><p class="doc-payment-heading"><strong>${escapeHtml(plan.heading)}</strong></p>${plan.rows.map((row) => (
+    `<div class="doc-payment-row"><div class="doc-payment-label"><strong>${escapeHtml(row.label)}</strong></div>${hasRichText(row.description) ? `<div class="doc-rich-text doc-payment-desc">${richTextToHtml(row.description)}</div>` : ""}</div>`
+  )).join("")}</div>`;
 }
 function costLines() {
   const c = consultState();
   const labour = num(c.labourHours) * num(c.labourRate);
   const filament = num(c.filamentCost);
-  const machine = num(c.machineHours) * num(c.machineRate);
-  const other = num(c.other);
+  const machine = c.machineCost != null && c.machineCost !== ""
+    ? num(c.machineCost)
+    : num(c.machineHours) * num(c.machineRate);
   const packaging = num(c.packaging);
-  const total = labour + filament + machine + other + packaging;
+  const other = num(c.other);
+  const total = labour + filament + machine + packaging + other;
   return {
     labour,
     filament,
     machine,
-    other,
     packaging,
+    other,
     total,
     rows: [
       [t("Labour", "人工"), labour],
-      [t("Filament", "線材"), filament],
-      [t("Machine time", "機器時間"), machine],
+      [t("Filament cost", "線材成本"), filament],
+      [t("Machine cost", "機器成本"), machine],
+      [t("Packaging cost", "包裝成本"), packaging],
       [t("Other cost", "其他成本"), other],
-      [t("Packaging / other inputs", "包裝／其他輸入"), packaging],
     ],
   };
 }
@@ -118,9 +147,9 @@ function snapshot() {
     address: field("address"),
     category: state.category || "—",
     revisionLimit: state.revisionLimit || "—",
-    deliverables: (state.deliverables || []).map((item) => String(item || "").trim()).filter(Boolean),
+    deliverables: (state.deliverables || []).filter((item) => hasRichText(item)),
     fee,
-    payment: paymentText(fee, currency),
+    paymentPlan: paymentPlanData(fee, currency),
     costs,
     profit: fee - costs.total,
     approval,
@@ -147,9 +176,12 @@ export function consultancyDocumentHtml(internal = false) {
   const doc = snapshot();
   const from = party([doc.business, doc.businessAddress, doc.businessEmail, doc.businessPhone]);
   const bill = party([doc.client, doc.company, doc.address, doc.email, doc.phone]);
-  const deliverableRows = (doc.deliverables.length ? doc.deliverables : ["—"]).map((item, index) => (
-    `<tr><td>${escapeHtml(item)}</td><td>${index + 1}</td><td>${index === 0 ? doc.fee.toFixed(2) : "—"}</td></tr>`
-  )).join("");
+  const deliverableRows = (doc.deliverables.length ? doc.deliverables : [""]).map((item, index) => {
+    const content = hasRichText(item)
+      ? `<div class="doc-deliverable-cell"><span class="doc-deliverable-num">${index + 1}.</span><div class="doc-rich-text">${richTextToHtml(item)}</div></div>`
+      : "—";
+    return `<tr><td>${content}</td><td>${index + 1}</td><td>${index === 0 ? doc.fee.toFixed(2) : "—"}</td></tr>`;
+  }).join("");
   return `<div class="doc-brand"><img src="morphs-logo-black.png" alt="Morphs Design Group"><div class="doc-badge doc-header-meta"><strong>${escapeHtml(doc.type)} ${escapeHtml(doc.number)}</strong><p>${t("Document revision", "文件修訂編號")}: ${escapeHtml(doc.revision)}</p><p>${t("Issued", "發出日期")}: ${escapeHtml(doc.date)}</p><p>${t("Valid until", "有效期至")}: ${escapeHtml(doc.due)}</p><p>${t("Currency", "貨幣")}: ${escapeHtml(doc.currency)}</p>${internal ? `<small>${t("Confidential", "機密")}</small>` : ""}</div></div>
   <h2 class="doc-title">${internal ? t("Internal profit reference", "內部利潤參考") : escapeHtml(t(doc.type, doc.type === "Invoice" ? "發票" : "報價單"))}</h2>
   ${!internal && doc.draft ? `<div class="doc-draft">${t("DRAFT — APPROVAL INCOMPLETE", "DRAFT — APPROVAL INCOMPLETE · 草稿 — 審批未完成")}</div>` : ""}
@@ -160,7 +192,7 @@ export function consultancyDocumentHtml(internal = false) {
   ${internal ? `<div class="doc-kpis"><div><span>${t("Estimated cost", "估算成本")}</span><strong>${doc.costs.total.toFixed(2)}</strong></div><div><span>${t("Estimated profit", "估算利潤")} · ${escapeHtml(doc.currency)}</span><strong>${doc.profit.toFixed(2)}</strong></div></div>` : ""}
   <table><colgroup><col class="description-col"><col class="qty-col"><col class="amount-col"></colgroup><thead><tr><th>${t("Deliverable", "交付項目")}</th><th>${t("Item", "項目")}</th><th>${t("Amount", "金額")} (${escapeHtml(doc.currency)})</th></tr></thead><tbody>${deliverableRows}</tbody></table>
   ${internal ? `<div class="doc-internal-total"><span>${t("Consultancy fee", "顧問費用")} ${escapeHtml(doc.currency)}</span><strong>${doc.fee.toFixed(2)}</strong></div><section class="doc-report"><h3 class="doc-section">${t("Internal cost estimation", "內部成本估算")}</h3><div class="internal-costs">${doc.costs.rows.map(([label, value]) => `<div><span>${escapeHtml(label)}</span><strong>${value.toFixed(2)}</strong></div>`).join("")}<div class="highlight"><span>${t("Estimated cost", "估算成本")}</span><strong>${doc.costs.total.toFixed(2)}</strong></div><div class="highlight"><span>${t("Estimated profit", "估算利潤")}</span><strong>${doc.profit.toFixed(2)}</strong></div></div></section>` : `<div class="doc-summary"><div class="doc-notes"><h3>${t("Payment terms", "付款條款")}</h3><p>${escapeHtml(doc.notes || "—")}</p></div><div class="doc-totals"><h3>${t("Total", "總額")} · ${escapeHtml(doc.currency)}</h3><div><span>${t("Consultancy fee", "顧問費用")}</span><strong>${doc.fee.toFixed(2)}</strong></div><div class="doc-grand">${doc.currency} ${doc.fee.toFixed(2)}</div></div></div>`}
-  <h3 class="doc-section">${t("Payment plan", "付款安排")}</h3><p class="doc-project">${escapeHtml(doc.payment)}</p>
+  <h3 class="doc-section">${t("Payment plan", "付款安排")}</h3>${paymentHtml(doc.paymentPlan)}
   ${!internal && doc.showApproval ? `<section class="doc-approval"><h3>${escapeHtml(approvalCopy(doc).title)}</h3><p>${escapeHtml(approvalCopy(doc).status)}</p>${approvalCopy(doc).records ? `<p>${escapeHtml(approvalCopy(doc).records)}</p>` : ""}<small>${t("Manual internal approval record. These are not authenticated digital signatures.", "內部人手審批紀錄，並非經認證的電子簽署。")}</small></section>` : ""}
   <div class="doc-footer">Morphs Design Group</div>`;
 }
@@ -196,11 +228,112 @@ function wrap(text, font, size, width) {
   return lines.length ? lines : [""];
 }
 
+/**
+ * Wraps styled rich-text runs into PDF visual lines while preserving Bold,
+ * Italic, Underline, line breaks, and leading space indentation ("-" + Tab).
+ */
+function wrapStyledLines(rawRichText, fontFor, size, maxWidth, prefixText = "") {
+  const parsedLines = richTextToLines(rawRichText);
+  const visualLines = [];
+  const spacePerUnit = 3.2; // pt per leading space (4 spaces = ~12.8pt crisp sub-bullet indent)
+
+  parsedLines.forEach((pLine, lineIdx) => {
+    const baseIndent = Math.min(80, pLine.indentSpaces * spacePerUnit);
+    const pieces = [];
+    if (lineIdx === 0 && prefixText) {
+      pieces.push({ text: prefixText, bold: true, italic: false, underline: false });
+    }
+    for (const run of pLine.runs) {
+      // Split text keeping spaces and words separately so wrapping preserves styling cleanly.
+      const chunks = run.text.match(/(\s+|\S+)/g) || [];
+      for (const chunk of chunks) {
+        pieces.push({ ...run, text: chunk });
+      }
+    }
+    if (!pieces.length) {
+      visualLines.push({ indent: baseIndent, runs: [] });
+      return;
+    }
+    let current = [];
+    let currentWidth = 0;
+    const avail = Math.max(40, maxWidth - baseIndent);
+    for (const piece of pieces) {
+      const font = fontFor(piece.text, piece.bold);
+      const pw = font.widthOfTextAtSize(piece.text, size);
+      if (current.length && currentWidth + pw > avail) {
+        // Trim trailing whitespace run before breaking.
+        while (current.length && /^\s+$/.test(current[current.length - 1].text)) current.pop();
+        visualLines.push({ indent: baseIndent, runs: current });
+        current = [];
+        currentWidth = 0;
+        if (/^\s+$/.test(piece.text)) continue;
+      }
+      if (pw > avail && piece.text.length > 1) {
+        // Character-level wrap for long CJK or unbroken words.
+        for (const ch of piece.text) {
+          const cf = fontFor(ch, piece.bold);
+          const cw = cf.widthOfTextAtSize(ch, size);
+          if (current.length && currentWidth + cw > avail) {
+            visualLines.push({ indent: baseIndent, runs: current });
+            current = [];
+            currentWidth = 0;
+          }
+          current.push({ ...piece, text: ch });
+          currentWidth += cw;
+        }
+      } else {
+        current.push(piece);
+        currentWidth += pw;
+      }
+    }
+    visualLines.push({ indent: baseIndent, runs: current });
+  });
+
+  return visualLines.length ? visualLines : [{ indent: 0, runs: [] }];
+}
+
+function drawStyledLine(page, vLine, x, y, size, color, fontFor, isHanFont, ops) {
+  let cursorX = x + (vLine.indent || 0);
+  for (const run of vLine.runs) {
+    if (!run.text) continue;
+    const font = fontFor(run.text, run.bold);
+    const width = font.widthOfTextAtSize(run.text, size);
+    const han = isHanFont(font);
+    if (run.italic) {
+      page.pushOperators(
+        ops.pushGraphicsState(),
+        ops.concatTransformationMatrix(1, 0, ITALIC_SLANT, 1, cursorX, y),
+      );
+      page.drawText(run.text, { x: 0, y: 0, size, font, color });
+      if (run.bold && han) {
+        page.drawText(run.text, { x: 0.35, y: 0, size, font, color });
+      }
+      page.pushOperators(ops.popGraphicsState());
+    } else {
+      page.drawText(run.text, { x: cursorX, y, size, font, color });
+      if (run.bold && han) {
+        page.drawText(run.text, { x: cursorX + 0.35, y, size, font, color });
+      }
+    }
+    if (run.underline && width > 0) {
+      const uy = y - size * 0.14;
+      page.drawLine({
+        start: { x: cursorX, y: uy },
+        end: { x: cursorX + width, y: uy },
+        thickness: Math.max(0.5, size * 0.065),
+        color,
+      });
+    }
+    cursorX += width;
+  }
+}
+
 async function buildPdf(internal) {
-  const [{ PDFDocument, rgb }, fontkit] = await Promise.all([
+  const [{ PDFDocument, rgb, pushGraphicsState, popGraphicsState, concatTransformationMatrix }, fontkit] = await Promise.all([
     import("./chunks/es-AN4MGD5T.js"),
     import("./chunks/fontkit.es-AYS5QEIA.js"),
   ]);
+  const ops = { pushGraphicsState, popGraphicsState, concatTransformationMatrix };
   const doc = snapshot();
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit.default || fontkit);
@@ -216,6 +349,7 @@ async function buildPdf(internal) {
   const paper = rgb(241 / 255, 241 / 255, 241 / 255);
   const panel = rgb(232 / 255, 232 / 255, 232 / 255);
   const fontFor = (text, isBold) => (/[^\u0000-\u024f]/.test(text) ? han : isBold ? bold : latin);
+  const isHanFont = (font) => font === han && han !== latin;
   const pages = [];
   let page;
   let y;
@@ -299,12 +433,22 @@ async function buildPdf(internal) {
   page.drawText(t("Deliverable", "交付項目"), { x: MARGIN + 8, y: y - 12, size: 9, font: fontFor(t("Deliverable", "交付項目"), false), color: rgb(1, 1, 1) });
   page.drawText(t("Amount", "金額"), { x: PAGE[0] - MARGIN - 90, y: y - 12, size: 9, font: fontFor(t("Amount", "金額"), false), color: rgb(1, 1, 1) });
   y -= 40;
-  (doc.deliverables.length ? doc.deliverables : ["—"]).forEach((item, index) => {
-    ensure(22);
-    if (index % 2 === 0) page.drawRectangle({ x: MARGIN, y: y - 6, width, height: 20, color: paper });
-    page.drawText(item, { x: MARGIN + 8, y, size: 9, font: fontFor(item, false), color: body });
+  const lineH = 13;
+  const rowList = doc.deliverables.length ? doc.deliverables : [""];
+  rowList.forEach((item, index) => {
+    const vLines = hasRichText(item)
+      ? wrapStyledLines(item, fontFor, 9, width - 110, `${index + 1}. `)
+      : [{ indent: 0, runs: [{ text: "—", bold: false, italic: false, underline: false }] }];
+    const rowHeight = Math.max(22, vLines.length * lineH + 10);
+    ensure(rowHeight);
+    if (index % 2 === 0) {
+      page.drawRectangle({ x: MARGIN, y: y - rowHeight + 13, width, height: rowHeight, color: paper });
+    }
+    vLines.forEach((vLine, lIdx) => {
+      drawStyledLine(page, vLine, MARGIN + 8, y - lIdx * lineH, 9, body, fontFor, isHanFont, ops);
+    });
     page.drawText(index === 0 ? doc.fee.toFixed(2) : "—", { x: PAGE[0] - MARGIN - 90, y, size: 9, font: latin, color: index === 0 ? orange : body });
-    y -= 20;
+    y -= rowHeight;
   });
   y -= 10;
   if (internal) {
@@ -318,7 +462,20 @@ async function buildPdf(internal) {
     write(`${t("Consultancy fee", "顧問費用")}: ${money(doc.fee, doc.currency)}`, { bold: true, color: orange });
   }
   band(t("Payment plan", "付款安排"));
-  write(doc.payment);
+  write(doc.paymentPlan.heading, { bold: doc.paymentPlan.rows.length > 0, color: blue });
+  for (const row of doc.paymentPlan.rows) {
+    ensure(18);
+    write(row.label, { size: 9.5, bold: true, color: body });
+    if (hasRichText(row.description)) {
+      const descLines = wrapStyledLines(row.description, fontFor, 9, width - 16);
+      for (const vLine of descLines) {
+        ensure(lineH);
+        drawStyledLine(page, vLine, MARGIN + 12, y, 9, muted, fontFor, isHanFont, ops);
+        y -= lineH;
+      }
+      y -= 4;
+    }
+  }
   if (!internal && doc.showApproval) {
     const approval = approvalCopy(doc);
     band(approval.title);
