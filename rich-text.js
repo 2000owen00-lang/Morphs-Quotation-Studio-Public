@@ -53,7 +53,19 @@ function nodeToCanonical(node, style = { bold: false, italic: false, underline: 
     state.out += "\n";
   }
   const beforeLen = state.out.length;
-  for (const child of node.childNodes) {
+  for (let i = 0; i < node.childNodes.length; i += 1) {
+    const child = node.childNodes[i];
+    // Skip a redundant leading <br> inside a block that has real content after it
+    // (e.g. <div><br>    - item</div> produced by some contenteditable implementations).
+    if (
+      isBlock &&
+      i === 0 &&
+      child.nodeType === Node.ELEMENT_NODE &&
+      child.tagName.toUpperCase() === "BR" &&
+      node.childNodes.length > 1
+    ) {
+      continue;
+    }
     nodeToCanonical(child, nextStyle, state);
   }
   // If a block was strictly empty (no text and no <br>), leave it harmless.

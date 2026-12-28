@@ -1,4 +1,4 @@
-import { richTextToHtml, hasRichText } from "./rich-text.js?v=consult-rich-3";
+import { richTextToHtml, hasRichText } from "./rich-text.js?v=consult-rich-4";
 
 const STUDIO_VERSION = "2.8.0";
 

@@ -1,5 +1,5 @@
 import { applyDocumentGraphic } from "./document-graphic.js?v=payment-plan-5";
-import { richTextToHtml, richTextToLines, hasRichText } from "./rich-text.js?v=consult-rich-3";
+import { richTextToHtml, richTextToLines, hasRichText } from "./rich-text.js?v=consult-rich-4";
 
 const PAGE = [595.28, 841.89];
 const MARGIN = 46;
